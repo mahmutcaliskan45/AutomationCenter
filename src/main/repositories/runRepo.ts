@@ -1,4 +1,4 @@
-import { desc, eq, asc } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, lte, type SQL } from 'drizzle-orm'
 import type { RunStatus, StepResultStatus, StepType } from '../../shared/schemas/automation'
 import type { AppDb } from '../db/client'
 import { automationRunSteps, automationRuns } from '../db/schema'
@@ -21,6 +21,14 @@ export interface AddRunStepInput {
   message?: string | null
   details?: unknown
 }
+export interface RunFilters {
+  limit?: number
+  offset?: number
+  status?: string
+  automationId?: string
+  fromTimestamp?: number
+  toTimestamp?: number
+}
 export interface RunRepo {
   createRun: (input: CreateRunInput) => void
   finishRun: (
@@ -37,8 +45,10 @@ export interface RunRepo {
     data?: { finishedAt?: number; message?: string; details?: unknown }
   ) => void
   listRuns: (limit?: number) => RunRow[]
+  listRunsFiltered: (filters?: RunFilters) => { runs: RunRow[]; total: number }
   getRun: (id: string) => RunRow | undefined
   getRunSteps: (runId: string) => RunStepRow[]
+  getRunWithSteps: (id: string) => { run: RunRow; steps: RunStepRow[] } | undefined
 }
 export interface RunRow {
   id: string
@@ -61,6 +71,13 @@ export interface RunStepRow {
   finishedAt: number | null
   message: string | null
   detailsJson: string | null
+}
+
+function normalizedLimit(limit = 50): number {
+  return Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 500) : 50
+}
+function normalizedOffset(offset = 0): number {
+  return Number.isFinite(offset) ? Math.max(Math.trunc(offset), 0) : 0
 }
 
 export function createRunRepo(db: AppDb): RunRepo {
@@ -128,13 +145,32 @@ export function createRunRepo(db: AppDb): RunRepo {
       .run()
   }
   function listRuns(limit = 50): RunRow[] {
-    const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 500) : 50
     return db
       .select()
       .from(automationRuns)
       .orderBy(desc(automationRuns.startedAt))
-      .limit(safeLimit)
+      .limit(normalizedLimit(limit))
       .all()
+  }
+  function listRunsFiltered(filters: RunFilters = {}): { runs: RunRow[]; total: number } {
+    const conditions: SQL[] = []
+    if (filters.status) conditions.push(eq(automationRuns.status, filters.status))
+    if (filters.automationId) conditions.push(eq(automationRuns.automationId, filters.automationId))
+    if (filters.fromTimestamp !== undefined)
+      conditions.push(gte(automationRuns.startedAt, filters.fromTimestamp))
+    if (filters.toTimestamp !== undefined)
+      conditions.push(lte(automationRuns.startedAt, filters.toTimestamp))
+    const where = conditions.length ? and(...conditions) : undefined
+    const total = db.select({ value: count() }).from(automationRuns).where(where).get()?.value ?? 0
+    const runs = db
+      .select()
+      .from(automationRuns)
+      .where(where)
+      .orderBy(desc(automationRuns.startedAt))
+      .limit(normalizedLimit(filters.limit))
+      .offset(normalizedOffset(filters.offset))
+      .all()
+    return { runs, total }
   }
   function getRun(id: string): RunRow | undefined {
     return db.select().from(automationRuns).where(eq(automationRuns.id, id)).get()
@@ -147,5 +183,19 @@ export function createRunRepo(db: AppDb): RunRepo {
       .orderBy(asc(automationRunSteps.stepIndex))
       .all()
   }
-  return { createRun, finishRun, addStep, updateStep, listRuns, getRun, getRunSteps }
+  function getRunWithSteps(id: string): { run: RunRow; steps: RunStepRow[] } | undefined {
+    const run = getRun(id)
+    return run ? { run, steps: getRunSteps(id) } : undefined
+  }
+  return {
+    createRun,
+    finishRun,
+    addStep,
+    updateStep,
+    listRuns,
+    listRunsFiltered,
+    getRun,
+    getRunSteps,
+    getRunWithSteps
+  }
 }

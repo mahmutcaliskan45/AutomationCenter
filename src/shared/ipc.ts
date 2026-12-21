@@ -51,7 +51,17 @@ export const IPC = {
   automationRun: 'automation:run',
   automationCancel: 'automation:cancel',
   automationAnswer: 'automation:answer',
-  automationRunEvent: 'automation:run-event'
+  automationRunEvent: 'automation:run-event',
+  historyListRuns: 'history:list-runs',
+  historyGetRun: 'history:get-run',
+  historyRerun: 'history:rerun',
+  historyUndoOperation: 'history:undo-operation',
+  historyUndoRun: 'history:undo-run',
+  historyListOperations: 'history:list-operations',
+  trashList: 'trash:list',
+  trashRestore: 'trash:restore',
+  trashPurge: 'trash:purge',
+  trashPurgeExpired: 'trash:purge-expired'
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]

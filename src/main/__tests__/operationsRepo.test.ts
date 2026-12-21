@@ -87,6 +87,51 @@ describe('operationsRepo', () => {
     expect(read()).toMatchObject({ status: 'success', message: 'disk dolu' })
   })
 
+  it('undo durumunu ve undone_at alanını kaydeder; kaydı kimlikle döndürür', () => {
+    const id = repo.create({
+      opType: 'move',
+      undoToken: 'token',
+      undoPayloadJson: '{"from":"a","to":"b"}'
+    })
+    expect(repo.getById(id)).toMatchObject({ undoStatus: 'available', undoneAt: null })
+    repo.markUndone(id, 1234)
+    expect(repo.getById(id)).toMatchObject({ undoStatus: 'undone', undoneAt: 1234 })
+    repo.markUndoFailed(id)
+    expect(repo.getById(id)).toMatchObject({ undoStatus: 'failed', undoneAt: 1234 })
+    expect(repo.getById('missing')).toBeNull()
+  })
+
+  it('filtreli operasyon listesi tür, durum, run, tarih ve undo durumunu uygular', () => {
+    let clock = 100
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    repo.create({ runId: 'run-1', opType: 'move', status: 'success', undoToken: 'move-token' })
+    clock = 200
+    const undoneId = repo.create({
+      runId: 'run-1',
+      opType: 'copy',
+      status: 'success',
+      undoToken: 'copy-token'
+    })
+    repo.markUndone(undoneId, clock)
+    clock = 300
+    repo.create({ runId: 'run-2', opType: 'move', status: 'failed' })
+
+    expect(
+      repo.listOperationsFiltered({
+        runId: 'run-1',
+        opType: 'move',
+        status: 'success',
+        hasUndo: true,
+        fromTimestamp: 100,
+        toTimestamp: 200
+      })
+    ).toMatchObject({
+      operations: [{ opType: 'move', undoStatus: 'available' }],
+      total: 1
+    })
+    expect(repo.listOperationsFiltered({ hasUndo: false }).total).toBe(2)
+  })
+
   it('listRecent yeni kayıtları önce döndürür ve limiti uygular', () => {
     let clock = 1000
     vi.spyOn(Date, 'now').mockImplementation(() => clock)

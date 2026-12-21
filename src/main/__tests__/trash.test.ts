@@ -109,6 +109,30 @@ describe('trash servisi', () => {
     expect(trashDataEntries(trashDir)).toEqual(['op-new__yeni.txt'])
   })
 
+  it('listTrash sidecar meta ile özgün yolu döndürür; seçili öğeyi kalıcı silebilir', () => {
+    const src = join(srcDir, 'listed.txt')
+    writeFileSync(src, 'content')
+    const moved = trash.moveToTrash(src, 'op-listed')
+    const listed = trash.listTrash()
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toMatchObject({
+      fileName: 'op-listed__listed.txt',
+      trashPath: moved.trashPath,
+      originalPath: resolve(src),
+      size: 7
+    })
+    expect(typeof listed[0].trashedAt).toBe('number')
+
+    trash.purgeTrashItem(listed[0].fileName)
+    expect(existsSync(moved.trashPath)).toBe(false)
+    expect(trash.listTrash()).toEqual([])
+  })
+
+  it('purgeTrashItem yol taşması ve bilinmeyen öğeyi reddeder', () => {
+    expect(() => trash.purgeTrashItem('../escape')).toThrow(/Geçersiz/)
+    expect(() => trash.purgeTrashItem('missing.txt')).toThrow(/bulunamadı/)
+  })
+
   it('aynı opId ile ikinci taşıma çakışma hatası verir', () => {
     const a = join(srcDir, 'a.txt')
     const b = join(srcDir, 'a.txt')

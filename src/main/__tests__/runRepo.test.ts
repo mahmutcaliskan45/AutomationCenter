@@ -64,6 +64,54 @@ describe('runRepo', () => {
     expect(repo.getRunSteps('plain')).toEqual([])
   })
 
+  it('filtreli liste durumu, otomasyon, tarih aralığı ve offset toplamını uygular', () => {
+    repo.createRun({
+      id: 'old',
+      automationId: 'auto-a',
+      automationName: 'A',
+      status: 'success',
+      startedAt: 10
+    })
+    repo.createRun({
+      id: 'middle',
+      automationId: 'auto-b',
+      automationName: 'B',
+      status: 'failed',
+      startedAt: 20
+    })
+    repo.createRun({
+      id: 'new',
+      automationId: 'auto-a',
+      automationName: 'A',
+      status: 'success',
+      startedAt: 30
+    })
+
+    expect(
+      repo.listRunsFiltered({
+        status: 'success',
+        automationId: 'auto-a',
+        fromTimestamp: 15,
+        toTimestamp: 35
+      })
+    ).toMatchObject({
+      runs: [{ id: 'new' }],
+      total: 1
+    })
+    expect(repo.listRunsFiltered({ limit: 1, offset: 1 }).total).toBe(3)
+  })
+
+  it('getRunWithSteps tek çağrıda çalıştırma ve adımları döndürür', () => {
+    repo.createRun({ id: 'detail', automationName: 'Detail' })
+    repo.addStep({ runId: 'detail', stepIndex: 0, stepType: 'wait', status: 'success' })
+
+    expect(repo.getRunWithSteps('detail')).toMatchObject({
+      run: { id: 'detail' },
+      steps: [{ runId: 'detail' }]
+    })
+    expect(repo.getRunWithSteps('missing')).toBeUndefined()
+  })
+
   it('bitiş hatasını ve özet JSON alanını kaydeder', () => {
     repo.createRun({ id: 'failed', automationName: 'Failed' })
     const summary = { total: 1, succeeded: 0, failed: 1, skipped: 0 }

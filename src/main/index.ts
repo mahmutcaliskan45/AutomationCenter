@@ -12,6 +12,7 @@ import { registerIpcHandlers } from './ipc/register'
 import { createSafeRootsRepo } from './repositories/safeRootsRepo'
 import { createSettingsRepo } from './repositories/settingsRepo'
 import { createAutomationRepo } from './repositories/automationRepo'
+import { getHistoryService } from './ipc/history.ipc'
 import { AUTOMATION_TEMPLATES } from '../shared/automationTemplates'
 
 function createWindow(): void {
@@ -74,8 +75,18 @@ app.whenReady().then(async () => {
 
     createAutomationRepo(db).seedTemplates(AUTOMATION_TEMPLATES)
 
-    const logLevel = createSettingsRepo(db).get<SettingValues['logLevel']>('logLevel')
+    const settingsRepo = createSettingsRepo(db)
+    if (settingsRepo.get<number>('trashRetentionDays') === undefined) {
+      settingsRepo.set('trashRetentionDays', 14)
+    }
+    const logLevel = settingsRepo.get<SettingValues['logLevel']>('logLevel')
     if (logLevel) logger.setLevel(logLevel)
+    try {
+      const removed = getHistoryService().purgeExpired()
+      logger.info(`[trash] Başlangıç temizliği tamamlandı: ${removed} öğe kaldırıldı`)
+    } catch (error) {
+      logger.error('[trash] Süresi dolmuş öğeler temizlenemedi:', error)
+    }
   } catch (error) {
     // DB hatası uygulamanın açılmasını engellemez; pencere yine de açılır.
     logger.error('[db] Veritabanı başlatılamadı:', error)

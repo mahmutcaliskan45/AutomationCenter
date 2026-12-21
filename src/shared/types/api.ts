@@ -28,6 +28,14 @@ import type {
   SplitRequest
 } from '../schemas/pdf'
 import type {
+  HistoryOperationFilters,
+  HistoryOperationRow,
+  HistoryRunFilters,
+  HistoryRunRow,
+  HistoryStepRow,
+  HistoryTrashItem
+} from '../schemas/history'
+import type {
   CopyOptions,
   DeepAnalysis,
   DeepAnalyzeOptionsInput,
@@ -209,6 +217,41 @@ export interface AutomationsApi {
   onRunEvent: (callback: (event: AutomationRunEvent) => void) => () => void
 }
 
+export interface HistoryRunDetail {
+  run: HistoryRunRow
+  steps: HistoryStepRow[]
+  operations: HistoryOperationRow[]
+}
+
+export interface UndoOperationResult {
+  operationId: string
+  status: 'undone' | 'failed'
+  error?: string
+}
+
+export interface HistoryApi {
+  listRuns: (
+    filters?: HistoryRunFilters
+  ) => Promise<IpcResult<{ runs: HistoryRunRow[]; total: number }>>
+  getRun: (runId: string) => Promise<IpcResult<HistoryRunDetail | null>>
+  rerun: (
+    runId: string,
+    overrideVariables?: Record<string, string>
+  ) => Promise<IpcResult<RunResult>>
+  undoOperation: (operationId: string) => Promise<IpcResult<HistoryOperationRow>>
+  undoRun: (runId: string) => Promise<IpcResult<UndoOperationResult[]>>
+  listOperations: (
+    filters?: HistoryOperationFilters
+  ) => Promise<IpcResult<{ operations: HistoryOperationRow[]; total: number }>>
+}
+
+export interface TrashApi {
+  list: () => Promise<IpcResult<HistoryTrashItem[]>>
+  restore: (fileName: string) => Promise<IpcResult<{ restoredPath: string }>>
+  purge: (fileName: string) => Promise<IpcResult<{ purged: true }>>
+  purgeExpired: (olderThanDays?: number) => Promise<IpcResult<{ removed: number }>>
+}
+
 export interface AutomationCenterApi {
   app: AppApi
   settings: SettingsApi
@@ -217,4 +260,6 @@ export interface AutomationCenterApi {
   profiles: ProfilesApi
   pdf: PdfApi
   automations: AutomationsApi
+  history: HistoryApi
+  trash: TrashApi
 }

@@ -4,7 +4,7 @@ import { dirname, parse, resolve } from 'path'
 import * as pathGuard from './pathGuard'
 import { trashMetaPath } from './trash'
 
-export type UndoOpType = 'move' | 'rename' | 'copy' | 'delete'
+export type UndoOpType = 'move' | 'rename' | 'copy' | 'delete' | 'pdf_output'
 
 export interface UndoPathPair {
   sourcePath: string
@@ -16,6 +16,7 @@ export type UndoPayload =
   | { oldPath: string; newPath: string }
   | { sourcePath: string; targetPath: string }
   | { trashPath: string; originalPath: string }
+  | { createdPath: string }
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
@@ -144,6 +145,17 @@ export async function applyUndo(opType: UndoOpType, undoPayload: UndoPayload): P
         throw new Error(`copy geri alma: kopya hedefi bulunamadı: ${payload.targetPath}`)
       }
       await rm(payload.targetPath, { recursive: true, force: false })
+      return
+    }
+
+    case 'pdf_output': {
+      const payload = undoPayload as { createdPath?: unknown }
+      assertPayloadField(payload.createdPath, 'createdPath')
+      pathGuard.assertAllowed(payload.createdPath)
+      if (!(await pathExists(payload.createdPath))) {
+        throw new Error(`PDF çıktısı geri alma: çıktı bulunamadı: ${payload.createdPath}`)
+      }
+      await rm(payload.createdPath, { recursive: true, force: false })
       return
     }
 

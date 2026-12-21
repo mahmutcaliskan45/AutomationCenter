@@ -27,9 +27,19 @@ export interface TrashRestoreResult {
   restoredPath: string
 }
 
+export interface TrashItem {
+  fileName: string
+  trashPath: string
+  originalPath: string
+  size: number
+  trashedAt: number
+}
+
 export interface TrashService {
   moveToTrash: (sourcePath: string, opId: string) => TrashMoveResult
   restoreFromTrash: (opId: string) => TrashRestoreResult
+  listTrash: () => TrashItem[]
+  purgeTrashItem: (fileName: string) => void
   purgeTrash: (olderThanDays: number) => number
 }
 
@@ -172,6 +182,9 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
 
     const trashDir = trashDirOf()
     const trashPath = join(trashDir, `${opId}__${basename(source)}`)
+    assertAllowed(trashDir)
+    assertAllowed(trashPath)
+    assertAllowed(trashMetaPath(trashPath))
     if (existsSync(trashPath) || existsSync(trashMetaPath(trashPath))) {
       throw new Error(`Çöp hedefi zaten mevcut (işlem kimliği tekrar kullanılamaz): ${trashPath}`)
     }
@@ -199,6 +212,7 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
     assertValidOpId(opId)
 
     const trashDir = trashDirOf()
+    assertAllowed(trashDir)
     if (!existsSync(trashDir)) {
       throw new Error(`Çöp klasörü bulunamadı: ${trashDir}`)
     }
@@ -214,6 +228,8 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
     }
 
     const trashPath = join(trashDir, matches[0])
+    assertAllowed(trashPath)
+    assertAllowed(trashMetaPath(trashPath))
     const meta = readMeta(trashPath)
     const originalPath = toAbsolute(meta.originalPath)
 
@@ -233,12 +249,64 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
     return { restoredPath: originalPath }
   }
 
+  function listTrash(): TrashItem[] {
+    const trashDir = trashDirOf()
+    assertAllowed(trashDir)
+    if (!existsSync(trashDir)) return []
+
+    return readdirSync(trashDir, { withFileTypes: true })
+      .filter((entry) => !entry.name.startsWith('.') && (entry.isFile() || entry.isDirectory()))
+      .map((entry) => {
+        const trashPath = join(trashDir, entry.name)
+        assertAllowed(trashPath)
+        assertAllowed(trashMetaPath(trashPath))
+        const stats = lstatSync(trashPath)
+        let originalPath = ''
+        try {
+          originalPath = readMeta(trashPath).originalPath
+        } catch {
+          // Orphaned/corrupt items remain visible so the user can permanently remove them.
+        }
+        return {
+          fileName: entry.name,
+          trashPath,
+          originalPath,
+          size: entrySize(trashPath),
+          trashedAt: stats.mtimeMs
+        }
+      })
+      .sort((a, b) => b.trashedAt - a.trashedAt)
+  }
+
+  function purgeTrashItem(fileName: string): void {
+    if (
+      typeof fileName !== 'string' ||
+      fileName.length === 0 ||
+      fileName.startsWith('.') ||
+      basename(fileName) !== fileName ||
+      /[\\/\\0]/.test(fileName)
+    ) {
+      throw new Error('Geçersiz çöp öğesi adı')
+    }
+    const trashPath = join(trashDirOf(), fileName)
+    assertAllowed(trashPath)
+    assertAllowed(trashMetaPath(trashPath))
+    if (!existsSync(trashPath)) throw new Error(`Çöp öğesi bulunamadı: ${fileName}`)
+    rmSync(trashPath, { recursive: true, force: false })
+    try {
+      rmSync(trashMetaPath(trashPath), { force: true })
+    } catch {
+      // Öğenin silinmesi başarılı oldu; meta temizliği best effort.
+    }
+  }
+
   function purgeTrash(olderThanDays: number): number {
     if (typeof olderThanDays !== 'number' || !Number.isFinite(olderThanDays) || olderThanDays < 0) {
       throw new Error('olderThanDays 0 veya pozitif bir sayı olmalı')
     }
 
     const trashDir = trashDirOf()
+    assertAllowed(trashDir)
     if (!existsSync(trashDir)) return 0
 
     const cutoff = Date.now() - olderThanDays * MS_PER_DAY
@@ -249,6 +317,8 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
       if (entry.name.startsWith('.')) continue
 
       const fullPath = join(trashDir, entry.name)
+      assertAllowed(fullPath)
+      assertAllowed(trashMetaPath(fullPath))
       let mtimeMs: number
       try {
         mtimeMs = lstatSync(fullPath).mtimeMs
@@ -269,7 +339,7 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
     return removedCount
   }
 
-  return { moveToTrash, restoreFromTrash, purgeTrash }
+  return { moveToTrash, restoreFromTrash, listTrash, purgeTrashItem, purgeTrash }
 }
 
 let defaultService: TrashService | undefined
@@ -287,6 +357,14 @@ export function moveToTrash(sourcePath: string, opId: string): TrashMoveResult {
 
 export function restoreFromTrash(opId: string): TrashRestoreResult {
   return getDefaultService().restoreFromTrash(opId)
+}
+
+export function listTrash(): TrashItem[] {
+  return getDefaultService().listTrash()
+}
+
+export function purgeTrashItem(fileName: string): void {
+  getDefaultService().purgeTrashItem(fileName)
 }
 
 export function purgeTrash(olderThanDays: number): number {

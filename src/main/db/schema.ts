@@ -87,6 +87,8 @@ export const operations = sqliteTable(
     status: text('status').notNull(),
     undoToken: text('undo_token'),
     undoPayloadJson: text('undo_payload_json'),
+    undoStatus: text('undo_status'),
+    undoneAt: integer('undone_at'),
     createdAt: integer('created_at').notNull(),
     message: text('message')
   },

@@ -6,6 +6,8 @@ import { registerPdfIpc } from './pdf.ipc'
 import { registerSafeRootsIpc } from './safeRoots.ipc'
 import { registerSettingsIpc } from './settings.ipc'
 import { registerAutomationsIpc } from './automations.ipc'
+import { registerHistoryIpc } from './history.ipc'
+import { registerTrashIpc } from './trash.ipc'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appGetVersion, () => app.getVersion())
@@ -15,4 +17,6 @@ export function registerIpcHandlers(): void {
   registerProfilesIpc()
   registerPdfIpc()
   registerAutomationsIpc()
+  registerHistoryIpc()
+  registerTrashIpc()
 }

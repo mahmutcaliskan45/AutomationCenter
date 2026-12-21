@@ -23,6 +23,7 @@ import type {
 } from '../../shared/schemas/pdf'
 import { parsePageRanges } from '../../shared/schemas/pdf'
 import * as pathGuard from '../infra/pathGuard'
+import { createUndoToken } from '../infra/undoManager'
 import type { OperationsRepo } from '../repositories/operationsRepo'
 
 const require = createRequire(__filename)
@@ -164,13 +165,23 @@ export function createPdfService(deps: PdfServiceDependencies): PdfService {
     }
   }
 
-  function recordOutput(opType: string, sourcePath: string | null, outputPath: string): string {
+  function recordOutput(
+    opType: string,
+    sourcePath: string | null,
+    outputPath: string,
+    undoable = true
+  ): string {
     return deps.operationsRepo.create({
       opType,
       sourcePath,
       targetPath: outputPath,
       status: 'success',
-      undoPayloadJson: JSON.stringify({ createdPath: outputPath })
+      ...(undoable
+        ? {
+            undoToken: createUndoToken(),
+            undoPayloadJson: JSON.stringify({ createdPath: outputPath })
+          }
+        : {})
     })
   }
 
@@ -186,7 +197,7 @@ export function createPdfService(deps: PdfServiceDependencies): PdfService {
     await assertOutput(outputPath, overwrite, inputPaths)
     const bytes = await document.save(saveOptions)
     await writeAtomic(outputPath, bytes)
-    const id = recordOutput(opType, sourcePath, outputPath)
+    const id = recordOutput(opType, sourcePath, outputPath, !overwrite)
     const result = initialResult()
     result.outputPath = outputPath
     result.pageCount = document.getPageCount()

@@ -94,6 +94,21 @@ const api: AutomationCenterApi = {
       ipcRenderer.on(IPC.automationRunEvent, listener)
       return () => ipcRenderer.removeListener(IPC.automationRunEvent, listener)
     }
+  },
+  history: {
+    listRuns: (filters) => ipcRenderer.invoke(IPC.historyListRuns, filters),
+    getRun: (runId) => ipcRenderer.invoke(IPC.historyGetRun, runId),
+    rerun: (runId, overrideVariables) =>
+      ipcRenderer.invoke(IPC.historyRerun, { runId, overrideVariables }),
+    undoOperation: (operationId) => ipcRenderer.invoke(IPC.historyUndoOperation, operationId),
+    undoRun: (runId) => ipcRenderer.invoke(IPC.historyUndoRun, runId),
+    listOperations: (filters) => ipcRenderer.invoke(IPC.historyListOperations, filters)
+  },
+  trash: {
+    list: () => ipcRenderer.invoke(IPC.trashList),
+    restore: (fileName) => ipcRenderer.invoke(IPC.trashRestore, fileName),
+    purge: (fileName) => ipcRenderer.invoke(IPC.trashPurge, fileName),
+    purgeExpired: (olderThanDays) => ipcRenderer.invoke(IPC.trashPurgeExpired, { olderThanDays })
   }
 }
 

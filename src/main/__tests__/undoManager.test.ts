@@ -101,6 +101,13 @@ describe('undoManager', () => {
     expect(readFileSync(src, 'utf8')).toBe('orijinal')
   })
 
+  it('PDF çıktısı geri alma yalnızca üretilen hedefi kaldırır', async () => {
+    const output = join(workDir, 'output.pdf')
+    writeFileSync(output, 'generated')
+    await applyUndo('pdf_output', { createdPath: output })
+    expect(existsSync(output)).toBe(false)
+  })
+
   it('delete geri alma: çöpteki dosya orijinal yerine döner', async () => {
     const original = join(workDir, 'silinen.txt')
     const trashPath = join(trashDir, 'op-1__silinen.txt')

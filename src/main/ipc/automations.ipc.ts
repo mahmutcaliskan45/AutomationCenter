@@ -17,6 +17,7 @@ import { createOperationsRepo } from '../repositories/operationsRepo'
 import { createRunRepo } from '../repositories/runRepo'
 import { createAutomationEngine, type AutomationEngine } from '../services/automationEngine'
 import { createFileService } from '../services/fileService'
+import type { AutomationProgressEvent } from '../services/automation/context'
 
 let engine: AutomationEngine | undefined
 const askOwners = new Map<string, { sender: WebContents; runId: string }>()
@@ -37,6 +38,25 @@ function getEngine(): AutomationEngine {
     logger
   })
   return engine
+}
+
+export function getAutomationEngine(): AutomationEngine {
+  return getEngine()
+}
+
+export function forwardAutomationProgress(
+  sender: WebContents,
+  progress: AutomationProgressEvent
+): void {
+  if (progress.event === 'ask' && progress.requestId) {
+    askOwners.set(progress.requestId, { sender, runId: progress.runId })
+  }
+  if (progress.event === 'run:finished') {
+    for (const [requestId, owner] of askOwners) {
+      if (owner.sender === sender && owner.runId === progress.runId) askOwners.delete(requestId)
+    }
+  }
+  if (!sender.isDestroyed()) sender.send(IPC.automationRunEvent, progress as AutomationRunEvent)
 }
 
 function errorMessage(error: unknown): string {
@@ -137,17 +157,8 @@ export function registerAutomationsIpc(): void {
           {
             onProgress: (progress) => {
               if (progress.event === 'run:started') runId = progress.runId
-              if (progress.event === 'ask' && progress.requestId)
-                askOwners.set(progress.requestId, { sender: event.sender, runId: progress.runId })
-              if (progress.event === 'run:finished') {
-                for (const [requestId, owner] of askOwners) {
-                  if (owner.sender === event.sender && owner.runId === progress.runId)
-                    askOwners.delete(requestId)
-                }
-              }
-              if (!event.sender.isDestroyed())
-                event.sender.send(IPC.automationRunEvent, progress as AutomationRunEvent)
-              else cancelOnDestroyed()
+              forwardAutomationProgress(event.sender, progress)
+              if (event.sender.isDestroyed()) cancelOnDestroyed()
             }
           }
         )

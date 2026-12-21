@@ -267,7 +267,17 @@ describe('pdfService', () => {
     expect(result.operations[0]?.id).toBe(record.id)
     expect(record.opType).toBe('pdf_compress')
     expect(record.targetPath).toBe(outputPath)
+    expect(record.undoToken).toBeTruthy()
+    expect(record.undoStatus).toBe('available')
     expect(JSON.parse(record.undoPayloadJson ?? '{}')).toEqual({ createdPath: outputPath })
+  })
+
+  it('mevcut çıktı overwrite edilince güvenli undo token üretmez', async () => {
+    const input = await makePdf('overwrite-operation.pdf', ['NEW'])
+    const outputPath = writeText('overwrite-output.pdf', 'existing')
+    await service.compressPdf({ input, outputPath, overwrite: true })
+    const record = operationsRepo.listRecent(1)[0]
+    expect(record).toMatchObject({ undoToken: null, undoStatus: null, undoPayloadJson: null })
   })
 
   it('split overwrite false iken önceden var olan çıktı üretmez', async () => {
