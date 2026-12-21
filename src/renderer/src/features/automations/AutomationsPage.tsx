@@ -1,97 +1,63 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Eye, Play, Plus, Save, Square } from 'lucide-react'
+import { Plus, Square, Trash2 } from 'lucide-react'
 import type {
   AutomationDefinition,
   AutomationDryRunResult,
   AutomationRunEvent,
   RunResult
 } from '../../../../shared/schemas/automation'
+import {
+  AUTOMATION_TEMPLATES,
+  cloneTemplateDefinition
+} from '../../../../shared/automationTemplates'
 import { Button } from '@renderer/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/ui/card'
+import { Badge } from '@renderer/components/ui/badge'
+import {
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@renderer/components/ui/dialog'
+import { AutomationEditor } from './AutomationEditor'
 
-const EXAMPLE = {
+const NEW_DEFINITION: AutomationDefinition = {
   name: 'Yeni otomasyon',
-  steps: [
-    { id: 'scan-1', type: 'scanFolder', params: { dir: '${sourceDir}', recursive: false } },
-    { id: 'copy-1', type: 'copyFile', params: { targetDir: '${targetDir}', overwrite: 'rename' } }
-  ]
-}
-const EMPTY_VARIABLES = { sourceDir: '', targetDir: '' }
-const STEP_DOCUMENTATION = {
-  name: 'Yeni otomasyon',
-  steps: [
-    {
-      id: 'filter',
-      type: 'filterFiles',
-      condition: { op: 'gt', left: { var: 'fileCount' }, right: 0 },
-      params: { filter: { extensions: ['pdf'] } }
-    },
-    {
-      id: 'merge',
-      type: 'mergePdf',
-      params: { outputPath: '${targetDir}\\merged.pdf', overwrite: false }
-    },
-    {
-      id: 'split',
-      type: 'splitPdf',
-      params: { input: '${targetDir}\\merged.pdf', mode: 'everyPage', outputDir: '${targetDir}' }
-    },
-    { id: 'launch', type: 'launchApp', params: { name: 'notepad.exe', args: [] } },
-    { id: 'open-folder', type: 'openFolder', params: { path: '${targetDir}' } },
-    { id: 'open-document', type: 'openDocument', params: { path: '${targetDir}\\report.txt' } },
-    { id: 'wait', type: 'wait', params: { milliseconds: 1000 } },
-    {
-      id: 'ask',
-      type: 'askUser',
-      params: { title: 'Devam?', message: 'İşleme devam edilsin mi?' }
-    },
-    {
-      id: 'notify',
-      type: 'notify',
-      params: { title: 'Tamamlandı', message: 'İşlem tamamlandı', level: 'info' }
-    },
-    {
-      id: 'report',
-      type: 'report',
-      params: { outputPath: '${targetDir}\\report.json', format: 'json' }
-    }
-  ]
+  description: '',
+  variables: { sourceDir: '', targetDir: '' },
+  steps: [{ id: 'scan-1', type: 'scanFolder', params: { dir: '${sourceDir}', recursive: false } }]
 }
 
 export function AutomationsPage(): React.JSX.Element {
   const [automations, setAutomations] = useState<AutomationDefinition[]>([])
-  const [selectedId, setSelectedId] = useState<string | undefined>()
-  const [name, setName] = useState('Yeni otomasyon')
-  const [json, setJson] = useState(JSON.stringify(EXAMPLE, null, 2))
-  const [variables, setVariables] = useState(JSON.stringify(EMPTY_VARIABLES, null, 2))
+  const [selectedId, setSelectedId] = useState<string>()
+  const [definition, setDefinition] = useState<AutomationDefinition>(NEW_DEFINITION)
+  const [baseline, setBaseline] = useState<AutomationDefinition>(NEW_DEFINITION)
   const [preview, setPreview] = useState<AutomationDryRunResult | null>(null)
   const [result, setResult] = useState<RunResult | null>(null)
   const [events, setEvents] = useState<AutomationRunEvent[]>([])
+  const [stepStatuses, setStepStatuses] = useState<
+    Record<number, 'pending' | 'running' | 'success' | 'failed' | 'skipped'>
+  >({})
   const [activeRunId, setActiveRunId] = useState<string>()
   const [askEvent, setAskEvent] = useState<AutomationRunEvent | null>(null)
   const [notice, setNotice] = useState<AutomationRunEvent | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
   const refresh = useCallback(async () => {
     const response = await window.api.automations.list()
-    if (!response.ok) {
-      setError(response.error)
-      return
-    }
-    setAutomations(response.data)
+    if (!response.ok) setError(response.error)
+    else setAutomations(response.data.filter((item) => !item.id?.startsWith('template:')))
   }, [])
 
   useEffect(() => {
-    let mounted = true
     void window.api.automations.list().then((response) => {
-      if (!mounted) return
       if (!response.ok) setError(response.error)
-      else setAutomations(response.data)
+      else setAutomations(response.data.filter((item) => !item.id?.startsWith('template:')))
     })
-    return () => {
-      mounted = false
-    }
   }, [])
   useEffect(
     () =>
@@ -101,60 +67,77 @@ export function AutomationsPage(): React.JSX.Element {
         if (event.event === 'run:finished') {
           setActiveRunId(undefined)
           setAskEvent(null)
+          if (event.result) setResult(event.result)
         }
         if (event.event === 'ask') setAskEvent(event)
         if (event.event === 'notify') setNotice(event)
+        if (event.stepIndex !== undefined && event.event === 'step:started')
+          setStepStatuses((current) => ({ ...current, [event.stepIndex!]: 'running' }))
+        if (event.stepIndex !== undefined && event.event === 'step:finished')
+          setStepStatuses((current) => ({
+            ...current,
+            [event.stepIndex!]:
+              event.status === 'skipped'
+                ? 'skipped'
+                : event.status === 'failed'
+                  ? 'failed'
+                  : 'success'
+          }))
       }),
     []
   )
-
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(null), 5000)
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  function loadDefinition(definition: AutomationDefinition): void {
-    setSelectedId(definition.id)
-    setName(definition.name)
-    setJson(JSON.stringify(definition, null, 2))
-    setError(undefined)
+  function clone(value: AutomationDefinition): AutomationDefinition {
+    return JSON.parse(JSON.stringify(value)) as AutomationDefinition
+  }
+  function load(value: AutomationDefinition): void {
+    const copy = clone(value)
+    setSelectedId(value.id)
+    setDefinition(copy)
+    setBaseline(clone(copy))
     setPreview(null)
     setResult(null)
+    setEvents([])
+    setStepStatuses({})
+    setError(undefined)
   }
-
-  function parseDefinition(): {
-    definition: AutomationDefinition
-    variables: Record<string, string>
-  } {
-    const value: unknown = JSON.parse(json)
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      throw new Error('JSON tanımı bir nesne olmalı')
-    const definition = { ...(value as Record<string, unknown>), name } as AutomationDefinition
-    const parsedVariables: unknown = variables.trim() ? JSON.parse(variables) : {}
-    if (
-      !parsedVariables ||
-      typeof parsedVariables !== 'object' ||
-      Array.isArray(parsedVariables) ||
-      Object.values(parsedVariables).some((item) => typeof item !== 'string')
-    ) {
-      throw new Error('Değişkenler, string değerlerden oluşan bir JSON nesnesi olmalı')
-    }
-    return { definition, variables: parsedVariables as Record<string, string> }
+  function createNew(): void {
+    const copy = clone(NEW_DEFINITION)
+    setSelectedId(undefined)
+    setDefinition(copy)
+    setBaseline(clone(copy))
+    setPreview(null)
+    setResult(null)
+    setEvents([])
+    setStepStatuses({})
+    setError(undefined)
   }
+  function fromTemplate(index: number): void {
+    const cloned = cloneTemplateDefinition(AUTOMATION_TEMPLATES[index], crypto.randomUUID())
+    cloned.id = undefined
+    load(cloned)
+  }
+  const dirty = JSON.stringify(definition) !== JSON.stringify(baseline)
 
   async function save(): Promise<void> {
     setError(undefined)
+    setBusy(true)
     try {
-      const { definition } = parseDefinition()
       const response = selectedId
         ? await window.api.automations.update(selectedId, definition)
         : await window.api.automations.create(definition)
       if (!response.ok) throw new Error(response.error)
-      loadDefinition(response.data)
+      load(response.data)
       await refresh()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Kaydetme başarısız')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -163,8 +146,7 @@ export function AutomationsPage(): React.JSX.Element {
     setError(undefined)
     setPreview(null)
     try {
-      const input = parseDefinition()
-      const response = await window.api.automations.preview(input.definition, input.variables)
+      const response = await window.api.automations.preview(definition, definition.variables)
       if (!response.ok) throw new Error(response.error)
       setPreview(response.data)
     } catch (caught) {
@@ -179,9 +161,9 @@ export function AutomationsPage(): React.JSX.Element {
     setError(undefined)
     setResult(null)
     setEvents([])
+    setStepStatuses({})
     try {
-      const input = parseDefinition()
-      const response = await window.api.automations.run(input.definition, input.variables)
+      const response = await window.api.automations.run(definition, definition.variables)
       if (!response.ok) throw new Error(response.error)
       setResult(response.data)
       setActiveRunId(undefined)
@@ -197,7 +179,16 @@ export function AutomationsPage(): React.JSX.Element {
     const response = await window.api.automations.cancel(activeRunId)
     if (!response.ok) setError(response.error)
   }
-
+  async function deleteAutomation(): Promise<void> {
+    if (!selectedId) return
+    const response = await window.api.automations.delete(selectedId)
+    if (!response.ok) setError(response.error)
+    else {
+      setDeleteOpen(false)
+      createNew()
+      await refresh()
+    }
+  }
   async function answerAsk(confirmed: boolean): Promise<void> {
     const requestId = askEvent?.requestId
     setAskEvent(null)
@@ -211,109 +202,86 @@ export function AutomationsPage(): React.JSX.Element {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Otomasyonlar</h1>
-          <p className="text-sm text-muted-foreground">
-            JSON tanımıyla ön izle, kaydet ve çalıştır.
-          </p>
+          <p className="text-sm text-muted-foreground">Görsel adım editörü ve hazır şablonlar</p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setSelectedId(undefined)
-            setName('Yeni otomasyon')
-            setJson(JSON.stringify(EXAMPLE, null, 2))
-            setPreview(null)
-            setResult(null)
-          }}
-        >
-          <Plus />
-          Yeni (JSON)
+        <Button variant="outline" onClick={createNew}>
+          <Plus /> Yeni
         </Button>
       </div>
-      <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Kayıtlı otomasyonlar</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {automations.length === 0 && (
-              <p className="text-sm text-muted-foreground">Henüz kayıt yok.</p>
-            )}
-            {automations.map((automation) => (
-              <Button
-                key={automation.id}
-                variant={selectedId === automation.id ? 'secondary' : 'ghost'}
-                className="w-full justify-start"
-                onClick={() => loadDefinition(automation)}
-              >
-                {automation.name}
-              </Button>
-            ))}
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">JSON tanımı</CardTitle>
+              <CardTitle className="text-base">Kayıtlı otomasyonlar</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <input
-                aria-label="Otomasyon adı"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Otomasyon adı"
-              />
-              <textarea
-                aria-label="JSON tanımı"
-                spellCheck={false}
-                className="min-h-72 w-full rounded-md border border-input bg-background p-3 font-mono text-xs"
-                value={json}
-                onChange={(event) => setJson(event.target.value)}
-                placeholder={JSON.stringify(STEP_DOCUMENTATION, null, 2)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Adım türleri: filterFiles, mergePdf, splitPdf, launchApp, openFolder, openDocument,
-                wait, askUser, notify, report. Her adımda isteğe bağlı condition:{' '}
-                {'{ op, left, right }'} veya and/or/not kullanılabilir; koşul ifadelerinde eval
-                çalıştırılmaz.
-              </p>
-              <label className="block space-y-1 text-sm">
-                <span>Çalıştırma değişkenleri (JSON)</span>
-                <textarea
-                  aria-label="Değişkenler"
-                  spellCheck={false}
-                  className="min-h-20 w-full rounded-md border border-input bg-background p-3 font-mono text-xs"
-                  value={variables}
-                  onChange={(event) => setVariables(event.target.value)}
-                />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => void save()}>
-                  <Save />
-                  Kaydet
-                </Button>
-                <Button variant="secondary" disabled={busy} onClick={() => void previewRun()}>
-                  <Eye />
-                  Ön İzle (Dry-Run)
-                </Button>
-                <Button disabled={busy || Boolean(activeRunId)} onClick={() => void run()}>
-                  <Play />
-                  Çalıştır
-                </Button>
-                {activeRunId && (
-                  <Button variant="destructive" onClick={() => void cancel()}>
-                    <Square />
-                    İptal
-                  </Button>
-                )}
-              </div>
-              {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+            <CardContent className="space-y-2">
+              {automations.length === 0 && (
+                <p className="text-sm text-muted-foreground">Henüz kayıt yok.</p>
               )}
+              {automations.map((automation) => (
+                <Button
+                  key={automation.id}
+                  type="button"
+                  variant={selectedId === automation.id ? 'secondary' : 'ghost'}
+                  className="w-full justify-between"
+                  onClick={() => load(automation)}
+                >
+                  <span className="truncate">{automation.name}</span>
+                  {selectedId === automation.id && <Badge variant="outline">Seçili</Badge>}
+                </Button>
+              ))}
             </CardContent>
           </Card>
+          {selectedId && (
+            <Button
+              type="button"
+              variant="destructive"
+              className="w-full"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 /> Otomasyonu sil
+            </Button>
+          )}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Hazır şablonlar</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {AUTOMATION_TEMPLATES.map((template, index) => (
+                <Button
+                  key={template.key}
+                  type="button"
+                  variant="ghost"
+                  className="h-auto w-full flex-col items-start py-2 text-left"
+                  onClick={() => fromTemplate(index)}
+                >
+                  <span className="font-medium">{template.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {template.category} · {template.description}
+                  </span>
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+        <div className="space-y-4">
+          <AutomationEditor
+            value={definition}
+            onChange={setDefinition}
+            onSave={() => void save()}
+            onPreview={() => void previewRun()}
+            onRun={() => void run()}
+            onCancel={() => void cancel()}
+            busy={busy}
+            activeRunId={activeRunId}
+            dirty={dirty}
+            stepStatuses={stepStatuses}
+          />
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           {preview && (
             <Card>
               <CardHeader>
@@ -321,31 +289,21 @@ export function AutomationsPage(): React.JSX.Element {
                   Ön izleme — dosya sistemi değiştirilmedi
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div>
-                  <h3 className="font-medium">Planlanan ({preview.planned.length})</h3>
-                  {preview.planned.length ? (
-                    <ul className="list-inside list-disc">
-                      {preview.planned.map((item, index) => (
-                        <li key={index}>
-                          {item.opType}: {item.sourcePath ? `${item.sourcePath} → ` : ''}
-                          {item.targetPath ?? ''}
-                          {item.reason ? ` — ${item.reason}` : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted-foreground">Plan yok.</p>
-                  )}
-                </div>
-                <div>
-                  <h3 className="font-medium">Atlanan ({preview.skipped.length})</h3>
-                  {preview.skipped.map((item, index) => (
-                    <p key={index}>
-                      {item.sourcePath ?? item.targetPath}: {item.reason}
-                    </p>
-                  ))}
-                </div>
+              <CardContent className="space-y-2 text-sm">
+                <p>
+                  Planlanan: {preview.planned.length} · Atlanan: {preview.skipped.length}
+                </p>
+                {preview.planned.map((item, index) => (
+                  <p key={index}>
+                    {item.opType}: {item.sourcePath ? `${item.sourcePath} → ` : ''}
+                    {item.targetPath ?? item.reason ?? ''}
+                  </p>
+                ))}
+                {preview.skipped.map((item, index) => (
+                  <p key={index}>
+                    {item.sourcePath ?? item.targetPath}: {item.reason}
+                  </p>
+                ))}
                 {preview.warnings.map((warning, index) => (
                   <p key={index} className="text-amber-400">
                     Uyarı: {warning}
@@ -359,14 +317,27 @@ export function AutomationsPage(): React.JSX.Element {
               <CardHeader>
                 <CardTitle className="text-base">Çalıştırma günlüğü</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                {result && (
-                  <p className="text-sm">
-                    Durum: <b>{result.status}</b> · Süre: {result.finishedAt! - result.startedAt} ms
-                    · Başarılı: {result.summary.succeeded} · Başarısız: {result.summary.failed} ·
-                    Atlanan: {result.summary.skipped}
-                  </p>
-                )}
+              <CardContent className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  {result && (
+                    <>
+                      <Badge>{result.status}</Badge>
+                      <Badge variant="outline">Başarılı {result.summary.succeeded}</Badge>
+                      <Badge variant="outline">Başarısız {result.summary.failed}</Badge>
+                      <Badge variant="outline">Atlanan {result.summary.skipped}</Badge>
+                    </>
+                  )}
+                  {activeRunId && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => void cancel()}
+                    >
+                      <Square /> İptal
+                    </Button>
+                  )}
+                </div>
                 <div className="max-h-56 space-y-1 overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs">
                   {events.map((event, index) => (
                     <p key={`${event.runId}-${index}`}>
@@ -379,43 +350,53 @@ export function AutomationsPage(): React.JSX.Element {
           )}
         </div>
       </div>
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogHeader>
+          <DialogTitle>Otomasyonu sil?</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <p className="text-sm text-muted-foreground">
+            {definition.name} kaydı kalıcı olarak silinecek.
+          </p>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+            Vazgeç
+          </Button>
+          <Button variant="destructive" onClick={() => void deleteAutomation()}>
+            Sil
+          </Button>
+        </DialogFooter>
+      </Dialog>
       {notice && (
         <div
           role="status"
-          className={`fixed right-5 top-5 z-40 max-w-sm rounded-md border bg-background p-4 shadow-lg ${
-            notice.level === 'error' ? 'border-destructive' : 'border-border'
-          }`}
+          className="fixed right-5 top-5 z-40 max-w-sm rounded-md border border-border bg-background p-4 shadow-lg"
         >
           <p className="font-medium">{notice.title}</p>
           <p className="text-sm text-muted-foreground">{notice.message}</p>
         </div>
       )}
       {askEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="automation-ask-title"
-            className="w-full max-w-md space-y-4 rounded-lg border bg-background p-6 shadow-xl"
-          >
-            <div className="space-y-2">
-              <h2 id="automation-ask-title" className="text-lg font-semibold">
-                {askEvent.title ?? 'Onay gerekiyor'}
-              </h2>
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {askEvent.message}
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => void answerAsk(false)}>
-                {askEvent.cancelText ?? 'İptal'}
-              </Button>
-              <Button onClick={() => void answerAsk(true)}>
-                {askEvent.confirmText ?? 'Onayla'}
-              </Button>
-            </div>
-          </section>
-        </div>
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) void answerAsk(false)
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{askEvent.title ?? 'Onay gerekiyor'}</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{askEvent.message}</p>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => void answerAsk(false)}>
+              {askEvent.cancelText ?? 'İptal'}
+            </Button>
+            <Button onClick={() => void answerAsk(true)}>{askEvent.confirmText ?? 'Onayla'}</Button>
+          </DialogFooter>
+        </Dialog>
       )}
     </div>
   )

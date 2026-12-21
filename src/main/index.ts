@@ -11,6 +11,8 @@ import { assertAllowed, configurePathGuard } from './infra/pathGuard'
 import { registerIpcHandlers } from './ipc/register'
 import { createSafeRootsRepo } from './repositories/safeRootsRepo'
 import { createSettingsRepo } from './repositories/settingsRepo'
+import { createAutomationRepo } from './repositories/automationRepo'
+import { AUTOMATION_TEMPLATES } from '../shared/automationTemplates'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -69,6 +71,8 @@ app.whenReady().then(async () => {
     const db = getDb()
     const safeRootsRepo = createSafeRootsRepo(db)
     configurePathGuard({ allowedRootsProvider: () => safeRootsRepo.resolveAll() })
+
+    createAutomationRepo(db).seedTemplates(AUTOMATION_TEMPLATES)
 
     const logLevel = createSettingsRepo(db).get<SettingValues['logLevel']>('logLevel')
     if (logLevel) logger.setLevel(logLevel)

@@ -10,6 +10,15 @@ export interface AutomationRepo {
   create: (definition: AutomationDefinition) => AutomationDefinition
   update: (id: string, definition: AutomationDefinition) => AutomationDefinition | undefined
   delete: (id: string) => boolean
+  seedTemplates: (
+    templates: Array<{
+      key: string
+      name: string
+      category: string
+      description: string
+      definition: AutomationDefinition
+    }>
+  ) => number
 }
 
 function parseDefinition(row: typeof automations.$inferSelect): AutomationDefinition {
@@ -64,5 +73,40 @@ export function createAutomationRepo(db: AppDb, now: () => number = Date.now): A
   function remove(id: string): boolean {
     return db.delete(automations).where(eq(automations.id, id)).run().changes > 0
   }
-  return { list, get, create, update, delete: remove }
+  function seedTemplates(
+    templates: Array<{
+      key: string
+      name: string
+      category: string
+      description: string
+      definition: AutomationDefinition
+    }>
+  ): number {
+    let inserted = 0
+    for (const template of templates) {
+      const id = `template:${template.key}`
+      const existing = db
+        .select({ id: automations.id })
+        .from(automations)
+        .where(eq(automations.id, id))
+        .get()
+      if (existing) continue
+      const value = { ...template.definition, id }
+      db.insert(automations)
+        .values({
+          id,
+          name: template.name,
+          description: template.description,
+          definitionJson: JSON.stringify(value),
+          isTemplate: 1,
+          templateCategory: template.category,
+          createdAt: now(),
+          updatedAt: now()
+        })
+        .run()
+      inserted += 1
+    }
+    return inserted
+  }
+  return { list, get, create, update, delete: remove, seedTemplates }
 }
