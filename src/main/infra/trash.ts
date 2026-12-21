@@ -255,7 +255,7 @@ export function createTrashService(options: TrashServiceOptions): TrashService {
       } catch {
         continue
       }
-      if (mtimeMs > cutoff) continue
+      if (olderThanDays > 0 && mtimeMs > cutoff) continue
 
       rmSync(fullPath, { recursive: true, force: true })
       try {
