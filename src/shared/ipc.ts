@@ -50,6 +50,7 @@ export const IPC = {
   automationPreview: 'automation:preview',
   automationRun: 'automation:run',
   automationCancel: 'automation:cancel',
+  automationAnswer: 'automation:answer',
   automationRunEvent: 'automation:run-event'
 } as const
 

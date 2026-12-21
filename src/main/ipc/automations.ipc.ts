@@ -1,6 +1,7 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, Notification, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { IPC } from '../../shared/ipc'
 import {
+  automationAnswerRequestSchema,
   automationDefinitionSchema,
   automationIdSchema,
   automationPreviewRequestSchema,
@@ -18,6 +19,7 @@ import { createAutomationEngine, type AutomationEngine } from '../services/autom
 import { createFileService } from '../services/fileService'
 
 let engine: AutomationEngine | undefined
+const askOwners = new Map<string, { sender: WebContents; runId: string }>()
 function getEngine(): AutomationEngine {
   if (engine) return engine
   const db = getDb()
@@ -29,6 +31,9 @@ function getEngine(): AutomationEngine {
     operationsRepo,
     fileService,
     createFileServiceForRun: (repo) => createFileService({ operationsRepo: repo }),
+    notifySystem: ({ title, message }) => {
+      if (Notification.isSupported()) new Notification({ title, body: message }).show()
+    },
     logger
   })
   return engine
@@ -119,20 +124,41 @@ export function registerAutomationsIpc(): void {
         variables: rawVariables
       })
       if (!parsed.success) return invalid(parsed.error)
+      const runEngine = getEngine()
+      let runId: string | undefined
+      const cancelOnDestroyed = (): void => {
+        if (runId) runEngine.cancelRun(runId)
+      }
+      event.sender.once('destroyed', cancelOnDestroyed)
       try {
-        const result = await getEngine().runAutomation(
+        const result = await runEngine.runAutomation(
           parsed.data.definition,
           parsed.data.variables,
           {
             onProgress: (progress) => {
+              if (progress.event === 'run:started') runId = progress.runId
+              if (progress.event === 'ask' && progress.requestId)
+                askOwners.set(progress.requestId, { sender: event.sender, runId: progress.runId })
+              if (progress.event === 'run:finished') {
+                for (const [requestId, owner] of askOwners) {
+                  if (owner.sender === event.sender && owner.runId === progress.runId)
+                    askOwners.delete(requestId)
+                }
+              }
               if (!event.sender.isDestroyed())
                 event.sender.send(IPC.automationRunEvent, progress as AutomationRunEvent)
+              else cancelOnDestroyed()
             }
           }
         )
         return { ok: true, data: result }
       } catch (error) {
         return failure('[automation:run]', error)
+      } finally {
+        event.sender.removeListener('destroyed', cancelOnDestroyed)
+        for (const [requestId, owner] of askOwners) {
+          if (owner.sender === event.sender && owner.runId === runId) askOwners.delete(requestId)
+        }
       }
     }
   )
@@ -143,6 +169,21 @@ export function registerAutomationsIpc(): void {
       return { ok: true, data: { cancelled: getEngine().cancelRun(parsed.data) } }
     } catch (error) {
       return failure('[automation:cancel]', error)
+    }
+  })
+  ipcMain.handle(IPC.automationAnswer, (event: IpcMainInvokeEvent, rawRequest: unknown) => {
+    const parsed = automationAnswerRequestSchema.safeParse(rawRequest)
+    if (!parsed.success) return invalid(parsed.error)
+    const owner = askOwners.get(parsed.data.requestId)
+    if (owner?.sender !== event.sender) return { ok: true, data: { answered: false } }
+    askOwners.delete(parsed.data.requestId)
+    try {
+      return {
+        ok: true,
+        data: { answered: getEngine().answerAsk(parsed.data.requestId, parsed.data.confirmed) }
+      }
+    } catch (error) {
+      return failure('[automation:answer]', error)
     }
   })
 }

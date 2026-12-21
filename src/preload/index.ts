@@ -84,6 +84,8 @@ const api: AutomationCenterApi = {
       ipcRenderer.invoke(IPC.automationPreview, definition, variables),
     run: (definition, variables) => ipcRenderer.invoke(IPC.automationRun, definition, variables),
     cancel: (runId) => ipcRenderer.invoke(IPC.automationCancel, runId),
+    answerAsk: (requestId, confirmed) =>
+      ipcRenderer.invoke(IPC.automationAnswer, { requestId, confirmed }),
     onRunEvent: (callback) => {
       const listener = (
         _event: Electron.IpcRendererEvent,

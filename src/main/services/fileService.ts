@@ -120,7 +120,7 @@ function hasFileOnlyFilter(filter: FileFilter): boolean {
  * - Uzantı/boyut/tarih filtreleri yalnızca dosyalara uygulanır; bu filtrelerden
  *   biri verildiğinde klasörler sonuçtan çıkar.
  */
-function matchesFilter(entry: FileEntry, filter?: FileFilter): boolean {
+export function matchesFileFilter(entry: FileEntry, filter?: FileFilter): boolean {
   if (!filter) return true
   if (filter.nameContains !== undefined) {
     if (!entry.name.toLowerCase().includes(filter.nameContains.toLowerCase())) return false
@@ -339,7 +339,7 @@ export function createFileService(deps: FileServiceDeps): FileService {
         modifiedAt: info.mtimeMs,
         isDirectory
       }
-      if (matchesFilter(entry, options.filter)) entries.push(entry)
+      if (matchesFileFilter(entry, options.filter)) entries.push(entry)
     }
 
     return sortEntries(entries)

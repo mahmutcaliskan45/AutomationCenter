@@ -17,6 +17,46 @@ const EXAMPLE = {
   ]
 }
 const EMPTY_VARIABLES = { sourceDir: '', targetDir: '' }
+const STEP_DOCUMENTATION = {
+  name: 'Yeni otomasyon',
+  steps: [
+    {
+      id: 'filter',
+      type: 'filterFiles',
+      condition: { op: 'gt', left: { var: 'fileCount' }, right: 0 },
+      params: { filter: { extensions: ['pdf'] } }
+    },
+    {
+      id: 'merge',
+      type: 'mergePdf',
+      params: { outputPath: '${targetDir}\\merged.pdf', overwrite: false }
+    },
+    {
+      id: 'split',
+      type: 'splitPdf',
+      params: { input: '${targetDir}\\merged.pdf', mode: 'everyPage', outputDir: '${targetDir}' }
+    },
+    { id: 'launch', type: 'launchApp', params: { name: 'notepad.exe', args: [] } },
+    { id: 'open-folder', type: 'openFolder', params: { path: '${targetDir}' } },
+    { id: 'open-document', type: 'openDocument', params: { path: '${targetDir}\\report.txt' } },
+    { id: 'wait', type: 'wait', params: { milliseconds: 1000 } },
+    {
+      id: 'ask',
+      type: 'askUser',
+      params: { title: 'Devam?', message: 'İşleme devam edilsin mi?' }
+    },
+    {
+      id: 'notify',
+      type: 'notify',
+      params: { title: 'Tamamlandı', message: 'İşlem tamamlandı', level: 'info' }
+    },
+    {
+      id: 'report',
+      type: 'report',
+      params: { outputPath: '${targetDir}\\report.json', format: 'json' }
+    }
+  ]
+}
 
 export function AutomationsPage(): React.JSX.Element {
   const [automations, setAutomations] = useState<AutomationDefinition[]>([])
@@ -28,6 +68,8 @@ export function AutomationsPage(): React.JSX.Element {
   const [result, setResult] = useState<RunResult | null>(null)
   const [events, setEvents] = useState<AutomationRunEvent[]>([])
   const [activeRunId, setActiveRunId] = useState<string>()
+  const [askEvent, setAskEvent] = useState<AutomationRunEvent | null>(null)
+  const [notice, setNotice] = useState<AutomationRunEvent | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -56,10 +98,21 @@ export function AutomationsPage(): React.JSX.Element {
       window.api.automations.onRunEvent((event) => {
         setEvents((current) => [...current.slice(-199), event])
         if (event.event === 'run:started') setActiveRunId(event.runId)
-        if (event.event === 'run:finished') setActiveRunId(undefined)
+        if (event.event === 'run:finished') {
+          setActiveRunId(undefined)
+          setAskEvent(null)
+        }
+        if (event.event === 'ask') setAskEvent(event)
+        if (event.event === 'notify') setNotice(event)
       }),
     []
   )
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   function loadDefinition(definition: AutomationDefinition): void {
     setSelectedId(definition.id)
@@ -145,6 +198,14 @@ export function AutomationsPage(): React.JSX.Element {
     if (!response.ok) setError(response.error)
   }
 
+  async function answerAsk(confirmed: boolean): Promise<void> {
+    const requestId = askEvent?.requestId
+    setAskEvent(null)
+    if (!requestId) return
+    const response = await window.api.automations.answerAsk(requestId, confirmed)
+    if (!response.ok) setError(response.error)
+  }
+
   return (
     <div className="space-y-4 p-6">
       <div className="flex items-center justify-between">
@@ -208,8 +269,14 @@ export function AutomationsPage(): React.JSX.Element {
                 className="min-h-72 w-full rounded-md border border-input bg-background p-3 font-mono text-xs"
                 value={json}
                 onChange={(event) => setJson(event.target.value)}
-                placeholder={JSON.stringify(EXAMPLE, null, 2)}
+                placeholder={JSON.stringify(STEP_DOCUMENTATION, null, 2)}
               />
+              <p className="text-xs text-muted-foreground">
+                Adım türleri: filterFiles, mergePdf, splitPdf, launchApp, openFolder, openDocument,
+                wait, askUser, notify, report. Her adımda isteğe bağlı condition:{' '}
+                {'{ op, left, right }'} veya and/or/not kullanılabilir; koşul ifadelerinde eval
+                çalıştırılmaz.
+              </p>
               <label className="block space-y-1 text-sm">
                 <span>Çalıştırma değişkenleri (JSON)</span>
                 <textarea
@@ -312,6 +379,44 @@ export function AutomationsPage(): React.JSX.Element {
           )}
         </div>
       </div>
+      {notice && (
+        <div
+          role="status"
+          className={`fixed right-5 top-5 z-40 max-w-sm rounded-md border bg-background p-4 shadow-lg ${
+            notice.level === 'error' ? 'border-destructive' : 'border-border'
+          }`}
+        >
+          <p className="font-medium">{notice.title}</p>
+          <p className="text-sm text-muted-foreground">{notice.message}</p>
+        </div>
+      )}
+      {askEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="automation-ask-title"
+            className="w-full max-w-md space-y-4 rounded-lg border bg-background p-6 shadow-xl"
+          >
+            <div className="space-y-2">
+              <h2 id="automation-ask-title" className="text-lg font-semibold">
+                {askEvent.title ?? 'Onay gerekiyor'}
+              </h2>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                {askEvent.message}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => void answerAsk(false)}>
+                {askEvent.cancelText ?? 'İptal'}
+              </Button>
+              <Button onClick={() => void answerAsk(true)}>
+                {askEvent.confirmText ?? 'Onayla'}
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

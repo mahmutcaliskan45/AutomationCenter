@@ -205,6 +205,7 @@ export interface AutomationsApi {
     variables?: Record<string, string>
   ) => Promise<IpcResult<RunResult>>
   cancel: (runId: string) => Promise<IpcResult<{ cancelled: boolean }>>
+  answerAsk: (requestId: string, confirmed: boolean) => Promise<IpcResult<{ answered: boolean }>>
   onRunEvent: (callback: (event: AutomationRunEvent) => void) => () => void
 }
 

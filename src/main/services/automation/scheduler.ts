@@ -1,8 +1,9 @@
-import type { AutomationStep, StepResult } from '../../../shared/schemas/automation'
+import type { AutomationStep, Condition, StepResult } from '../../../shared/schemas/automation'
 import { AbortError } from './context'
 import type { ExecutionContext } from './context'
 import type { RunRepo } from '../../repositories/runRepo'
 import { getExecutor } from './registry'
+import { evaluateCondition } from './conditions'
 
 export interface SchedulerHooks {
   runRepo?: RunRepo
@@ -44,8 +45,31 @@ export class SequentialScheduler implements Scheduler {
       let outcome: { status: 'success' | 'failed' | 'skipped'; message?: string; details?: unknown }
       try {
         if (ctx.signal.aborted) throw new AbortError()
-        if (!executor) throw new Error(`Executor kayıtlı değil: ${step.type}`)
-        outcome = await executor.execute(ctx, step)
+        if (step.condition) {
+          const evaluated = evaluateCondition(step.condition as Condition, {
+            vars: ctx.vars,
+            state: ctx.state,
+            currentFile: ctx.currentFile,
+            runId: ctx.runId
+          })
+          if (!evaluated.result) {
+            const reason = evaluated.reason ?? 'Adım koşulu sağlanmadı'
+            outcome = {
+              status: 'skipped',
+              message: reason,
+              details: {
+                conditionSkipped: true,
+                skipped: [{ stepIndex, opType: step.type, reason }]
+              }
+            }
+          } else {
+            if (!executor) throw new Error(`Executor kayıtlı değil: ${step.type}`)
+            outcome = await executor.execute(ctx, step)
+          }
+        } else {
+          if (!executor) throw new Error(`Executor kayıtlı değil: ${step.type}`)
+          outcome = await executor.execute(ctx, step)
+        }
       } catch (error) {
         if (
           error instanceof AbortError ||
@@ -64,6 +88,7 @@ export class SequentialScheduler implements Scheduler {
           })
         }
       }
+      if (outcome.status === 'failed' && outcome.message) ctx.state.lastError = outcome.message
       const status =
         outcome.status === 'failed' && step.onError === 'skip' ? 'skipped' : outcome.status
       const result: StepResult = {
@@ -74,6 +99,7 @@ export class SequentialScheduler implements Scheduler {
         ...(outcome.details === undefined ? {} : { details: outcome.details })
       }
       results.push(result)
+      ctx.stepResults.push(result)
       if (rowId !== undefined) {
         hooks.runRepo?.updateStep(rowId, status, {
           finishedAt: Date.now(),

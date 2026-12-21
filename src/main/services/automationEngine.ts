@@ -17,6 +17,9 @@ import { SequentialScheduler, type Scheduler } from './automation/scheduler'
 import { createRunVariables } from './automation/variables'
 import type { AutomationVariables } from './automation/variables'
 import { logger as defaultLogger } from '../infra/logger'
+import { createLauncher, type Launcher } from '../infra/launcher'
+import { createPdfService, type PdfService } from './pdfService'
+import type { AskUserRequest, NotifyMessage } from './automation/context'
 
 export interface AutomationEngineDeps {
   automationRepo: AutomationRepo
@@ -25,6 +28,9 @@ export interface AutomationEngineDeps {
   fileService: FileService
   /** Creates a FileService bound to a repo wrapper that tags operation rows with this runId. */
   createFileServiceForRun?: (operationsRepo: OperationsRepo) => FileService
+  launcher?: Launcher
+  pdfService?: PdfService
+  notifySystem?: (message: NotifyMessage) => void | Promise<void>
   scheduler?: Scheduler
   logger?: {
     debug?: (message: string, meta?: unknown) => void
@@ -38,6 +44,7 @@ export interface AutomationEngineDeps {
 export interface RunAutomationOptions {
   signal?: AbortSignal
   onProgress?: (event: AutomationProgressEvent) => void
+  askUserTimeoutMs?: number
 }
 export interface AutomationEngine {
   list: () => AutomationDefinition[]
@@ -55,6 +62,7 @@ export interface AutomationEngine {
     options?: RunAutomationOptions
   ) => Promise<RunResult>
   cancelRun: (runId: string) => boolean
+  answerAsk: (requestId: string, confirmed: boolean) => boolean
   listActiveRuns: () => string[]
 }
 
@@ -68,6 +76,18 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
   const now = deps.now ?? Date.now
   const createId = deps.createId ?? randomUUID
   const active = new Map<string, AbortController>()
+  const pendingAsks = new Map<
+    string,
+    {
+      resolve: (confirmed: boolean) => void
+      reject: (error: Error) => void
+      timer: ReturnType<typeof setTimeout>
+      signal: AbortSignal
+      onAbort: () => void
+    }
+  >()
+  const launcher = deps.launcher ?? createLauncher()
+  const pdfService = deps.pdfService ?? createPdfService({ operationsRepo: deps.operationsRepo })
   const log = deps.logger ?? defaultLogger
 
   function resolveDefinition(value: AutomationDefinition | string): AutomationDefinition {
@@ -89,6 +109,14 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
     return deps.createFileServiceForRun?.(operationsRepo) ?? createFileService({ operationsRepo })
   }
 
+  function scopedPdfService(runId: string): PdfService {
+    const operationsRepo: OperationsRepo = {
+      ...deps.operationsRepo,
+      create: (op) => deps.operationsRepo.create({ ...op, runId })
+    }
+    return createPdfService({ operationsRepo })
+  }
+
   function makeContext(
     definition: AutomationDefinition,
     runId: string,
@@ -96,7 +124,10 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
     signal: AbortSignal,
     fileService: FileService,
     onProgress?: (event: AutomationProgressEvent) => void,
-    varsOverride: AutomationVariables = {}
+    varsOverride: AutomationVariables = {},
+    startedAt = now(),
+    askUser: (request: AskUserRequest) => Promise<boolean> = async () => false,
+    runPdfService: PdfService = pdfService
   ): ExecutionContext {
     const merged = { ...(definition.variables ?? {}), ...varsOverride }
     const vars = createRunVariables(runId, merged, new Date(now()))
@@ -114,11 +145,72 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
       signal,
       vars,
       fileService,
+      pdfService: runPdfService,
+      launcher,
       state: { files: [] },
       warnings: [],
+      stepResults: [],
+      startedAt,
+      runStatus: 'running',
+      askUser: dryRun ? async () => false : askUser,
+      notify: (message) => {
+        if (dryRun) return
+        onProgress?.({ event: 'notify', runId, ...message })
+        try {
+          void Promise.resolve(deps.notifySystem?.(message)).catch((error: unknown) => {
+            report('warn', `Sistem bildirimi gösterilemedi: ${errorText(error)}`)
+          })
+        } catch (error) {
+          report('warn', `Sistem bildirimi gösterilemedi: ${errorText(error)}`)
+        }
+      },
       log: report,
       onProgress
     }
+  }
+
+  function requestUserConfirmation(
+    runId: string,
+    signal: AbortSignal,
+    onProgress: ((event: AutomationProgressEvent) => void) | undefined,
+    request: AskUserRequest,
+    timeoutMs: number
+  ): Promise<boolean> {
+    if (signal.aborted) return Promise.reject(new AbortError())
+    const requestId = createId()
+    return new Promise<boolean>((resolvePromise, rejectPromise) => {
+      let settled = false
+      const timer = setTimeout(
+        () =>
+          pendingAsks.get(requestId)?.reject(new Error('Kullanıcı yanıtı zaman aşımına uğradı')),
+        timeoutMs
+      )
+      const cleanup = (): void => {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', onAbort)
+        pendingAsks.delete(requestId)
+      }
+      const resolve = (confirmed: boolean): void => {
+        if (settled) return
+        settled = true
+        cleanup()
+        resolvePromise(confirmed)
+      }
+      const reject = (error: Error): void => {
+        if (settled) return
+        settled = true
+        cleanup()
+        rejectPromise(error)
+      }
+      const onAbort = (): void => reject(new AbortError())
+      pendingAsks.set(requestId, { resolve, reject, timer, signal, onAbort })
+      signal.addEventListener('abort', onAbort, { once: true })
+      try {
+        onProgress?.({ event: 'ask', runId, requestId, ...request })
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error('Onay penceresi açılamadı'))
+      }
+    })
   }
 
   async function previewAutomation(
@@ -160,11 +252,15 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
     const runId = createId()
     const startedAt = now()
     const controller = new AbortController()
+    const onExternalAbort = (): void => controller.abort()
     if (options.signal) {
       if (options.signal.aborted) controller.abort()
-      else options.signal.addEventListener('abort', () => controller.abort(), { once: true })
+      else options.signal.addEventListener('abort', onExternalAbort, { once: true })
     }
     active.set(runId, controller)
+    const askTimeout = Math.max(1, options.askUserTimeoutMs ?? 300_000)
+    const askUser = (request: AskUserRequest): Promise<boolean> =>
+      requestUserConfirmation(runId, controller.signal, options.onProgress, request, askTimeout)
     const ctx = makeContext(
       definition,
       runId,
@@ -172,7 +268,10 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
       controller.signal,
       scopedFileService(runId),
       options.onProgress,
-      variables
+      variables,
+      startedAt,
+      askUser,
+      deps.pdfService ?? scopedPdfService(runId)
     )
     deps.runRepo.createRun({
       id: runId,
@@ -196,7 +295,9 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
       if (status === 'failed') log.error?.(`[automation:${runId}] Çalıştırma başarısız:`, caught)
     } finally {
       active.delete(runId)
+      options.signal?.removeEventListener('abort', onExternalAbort)
     }
+    ctx.runStatus = status
     const finishedAt = now()
     const summary = {
       total: steps.length,
@@ -218,6 +319,13 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
     return true
   }
 
+  function answerAsk(requestId: string, confirmed: boolean): boolean {
+    const pending = pendingAsks.get(requestId)
+    if (!pending) return false
+    pending.resolve(confirmed)
+    return true
+  }
+
   return {
     list: () => deps.automationRepo.list(),
     get: (id) => deps.automationRepo.get(id),
@@ -229,6 +337,7 @@ export function createAutomationEngine(deps: AutomationEngineDeps): AutomationEn
     previewAutomation,
     runAutomation,
     cancelRun,
+    answerAsk,
     listActiveRuns: () => [...active.keys()]
   }
 }
