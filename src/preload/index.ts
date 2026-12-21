@@ -15,6 +15,32 @@ const api: AutomationCenterApi = {
     add: (path) => ipcRenderer.invoke(IPC.safeRootsAdd, path),
     remove: (id) => ipcRenderer.invoke(IPC.safeRootsRemove, id)
   },
+  profiles: {
+    list: () => ipcRenderer.invoke(IPC.profilesList),
+    get: (id) => ipcRenderer.invoke(IPC.profilesGet, id),
+    create: (profile) => ipcRenderer.invoke(IPC.profilesCreate, profile),
+    update: (id, profile) => ipcRenderer.invoke(IPC.profilesUpdate, id, profile),
+    delete: (id) => ipcRenderer.invoke(IPC.profilesDelete, id),
+    check: (profile) => ipcRenderer.invoke(IPC.profilesCheck, profile),
+    run: (profile, options) => ipcRenderer.invoke(IPC.profilesRun, profile, options),
+    pickApp: () => ipcRenderer.invoke(IPC.profilesPickApp)
+  },
+  pdf: {
+    merge: (request) => ipcRenderer.invoke(IPC.pdfMerge, request),
+    split: (request) => ipcRenderer.invoke(IPC.pdfSplit, request),
+    extractPages: (request) => ipcRenderer.invoke(IPC.pdfExtractPages, request),
+    reorderPages: (request) => ipcRenderer.invoke(IPC.pdfReorderPages, request),
+    rotatePages: (request) => ipcRenderer.invoke(IPC.pdfRotatePages, request),
+    compress: (request) => ipcRenderer.invoke(IPC.pdfCompress, request),
+    imagesToPdf: (request) => ipcRenderer.invoke(IPC.pdfImagesToPdf, request),
+    extractText: (request) => ipcRenderer.invoke(IPC.pdfExtractText, request),
+    createDocx: (request) => ipcRenderer.invoke(IPC.pdfCreateDocx, request),
+    extractDocxText: (request) => ipcRenderer.invoke(IPC.pdfExtractDocxText, request),
+    inspect: (input) => ipcRenderer.invoke(IPC.pdfInspect, input),
+    pickPdfFiles: () => ipcRenderer.invoke(IPC.pdfPickPdfFiles),
+    pickImages: () => ipcRenderer.invoke(IPC.pdfPickImages),
+    pickOutputPath: (defaultName) => ipcRenderer.invoke(IPC.pdfPickOutputPath, defaultName)
+  },
   files: {
     scan: (dir, options) => ipcRenderer.invoke(IPC.filesScan, dir, options),
     previewMove: (sources, targetDir, options) =>
@@ -47,6 +73,25 @@ const api: AutomationCenterApi = {
     },
     pickFolder: () => ipcRenderer.invoke(IPC.filesPickFolder),
     pickFiles: () => ipcRenderer.invoke(IPC.filesPickFiles)
+  },
+  automations: {
+    list: () => ipcRenderer.invoke(IPC.automationsList),
+    get: (id) => ipcRenderer.invoke(IPC.automationsGet, id),
+    create: (definition) => ipcRenderer.invoke(IPC.automationsCreate, definition),
+    update: (id, definition) => ipcRenderer.invoke(IPC.automationsUpdate, id, definition),
+    delete: (id) => ipcRenderer.invoke(IPC.automationsDelete, id),
+    preview: (definition, variables) =>
+      ipcRenderer.invoke(IPC.automationPreview, definition, variables),
+    run: (definition, variables) => ipcRenderer.invoke(IPC.automationRun, definition, variables),
+    cancel: (runId) => ipcRenderer.invoke(IPC.automationCancel, runId),
+    onRunEvent: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: Parameters<typeof callback>[0]
+      ): void => callback(payload)
+      ipcRenderer.on(IPC.automationRunEvent, listener)
+      return () => ipcRenderer.removeListener(IPC.automationRunEvent, listener)
+    }
   }
 }
 

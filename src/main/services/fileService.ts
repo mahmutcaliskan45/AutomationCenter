@@ -52,6 +52,10 @@ export interface FileService {
   ) => Promise<ServiceResult<FileOperationReport>>
   previewRename: (sources: string[], pattern: RenamePattern) => Promise<DryRunResult>
   rename: (sources: string[], pattern: RenamePattern) => Promise<ServiceResult<FileOperationReport>>
+  renameExact: (
+    sources: string[],
+    targetNames: string[]
+  ) => Promise<ServiceResult<FileOperationReport>>
   createFolder: (parentDir: string, name: string) => Promise<CreateFolderResult>
   analyzeFolder: (dir: string) => Promise<FolderAnalysis>
 }
@@ -772,6 +776,82 @@ export function createFileService(deps: FileServiceDeps): FileService {
     }
   }
 
+  async function renameExact(
+    sources: string[],
+    targetNames: string[]
+  ): Promise<ServiceResult<FileOperationReport>> {
+    const started = now()
+    try {
+      if (sources.length === 0 || sources.length !== targetNames.length) {
+        throw new Error('Kaynak ve hedef ad listeleri aynı sayıda ve boş olmayan değerler olmalı')
+      }
+      const plans: PlannedOperation[] = []
+      for (let index = 0; index < sources.length; index += 1) {
+        const source = resolve(sources[index])
+        assertAllowed(source)
+        const name = fileNameSchema.parse(targetNames[index])
+        const sourceInfo = await entryInfo(source)
+        if (
+          !sourceInfo ||
+          sourceInfo.isSymbolicLink() ||
+          (!sourceInfo.isFile() && !sourceInfo.isDirectory())
+        ) {
+          throw new Error(`Kaynak bulunamadı veya desteklenmiyor: ${source}`)
+        }
+        const targetPath = join(dirname(source), name)
+        assertAllowed(targetPath)
+        if (pathKey(source) === pathKey(targetPath))
+          throw new Error(`Yeni ad kaynakla aynı: ${targetPath}`)
+        if (await pathExists(targetPath))
+          throw new Error(`Çakışma: hedef zaten mevcut: ${targetPath}`)
+        plans.push({ opType: 'rename', sourcePath: source, targetPath })
+      }
+      const operations: OperationOutcome[] = []
+      let succeeded = 0
+      let failed = 0
+      for (const plan of plans) {
+        try {
+          await moveEntryAtomic(plan.sourcePath, plan.targetPath, {
+            overwrite: false,
+            opId: randomUUID()
+          })
+          succeeded += 1
+          operations.push({
+            opType: 'rename',
+            sourcePath: plan.sourcePath,
+            targetPath: plan.targetPath,
+            status: 'success'
+          })
+          recordOperation('rename', plan.sourcePath, plan.targetPath, 'success')
+        } catch (error) {
+          failed += 1
+          const message = errorMessage(error)
+          operations.push({
+            opType: 'rename',
+            sourcePath: plan.sourcePath,
+            targetPath: plan.targetPath,
+            status: 'failed',
+            message
+          })
+          recordOperation('rename', plan.sourcePath, plan.targetPath, 'failed', message)
+        }
+      }
+      return {
+        ok: true,
+        results: {
+          total: sources.length,
+          succeeded,
+          failed,
+          skipped: 0,
+          durationMs: Math.max(0, now() - started),
+          operations
+        }
+      }
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) }
+    }
+  }
+
   async function createFolder(parentDir: string, name: string): Promise<CreateFolderResult> {
     try {
       assertAllowed(parentDir)
@@ -862,6 +942,7 @@ export function createFileService(deps: FileServiceDeps): FileService {
     copy,
     previewRename,
     rename,
+    renameExact,
     createFolder,
     analyzeFolder
   }

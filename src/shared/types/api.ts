@@ -1,4 +1,33 @@
 import type {
+  ProfileAction,
+  ProfileCheckResult,
+  ProfileLaunchRecord,
+  ProfileRunOptions,
+  ProfileRunResult,
+  WorkProfile,
+  WorkProfileInput
+} from '../schemas/workProfiles'
+import type {
+  AutomationDefinition,
+  AutomationDryRunResult,
+  AutomationRunEvent,
+  RunResult
+} from '../schemas/automation'
+import type {
+  CompressRequest,
+  CreateDocxRequest,
+  ExtractDocxTextRequest,
+  ExtractPagesRequest,
+  ExtractTextRequest,
+  ImagesToPdfRequest,
+  MergeRequest,
+  PdfInspection,
+  PdfOperationResult,
+  ReorderPagesRequest,
+  RotatePagesRequest,
+  SplitRequest
+} from '../schemas/pdf'
+import type {
   CopyOptions,
   DeepAnalysis,
   DeepAnalyzeOptionsInput,
@@ -19,6 +48,13 @@ import type {
 } from '../schemas/fileOperations'
 
 export type {
+  ProfileAction,
+  ProfileCheckResult,
+  ProfileLaunchRecord,
+  ProfileRunOptions,
+  ProfileRunResult,
+  WorkProfile,
+  WorkProfileInput,
   CopyOptions,
   DeepAnalysis,
   DeepAnalyzeOptionsInput,
@@ -36,6 +72,21 @@ export type {
   RenamePattern,
   ScanOptions,
   SkipEntry
+}
+
+export type {
+  CompressRequest,
+  CreateDocxRequest,
+  ExtractDocxTextRequest,
+  ExtractPagesRequest,
+  ExtractTextRequest,
+  ImagesToPdfRequest,
+  MergeRequest,
+  PdfInspection,
+  PdfOperationResult,
+  ReorderPagesRequest,
+  RotatePagesRequest,
+  SplitRequest
 }
 
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -111,9 +162,58 @@ export interface FilesApi {
   pickFiles: () => Promise<IpcResult<string[] | null>>
 }
 
+export interface ProfilesApi {
+  list: () => Promise<IpcResult<WorkProfile[]>>
+  get: (id: string) => Promise<IpcResult<WorkProfile | null>>
+  create: (profile: WorkProfileInput) => Promise<IpcResult<WorkProfile>>
+  update: (id: string, profile: WorkProfileInput) => Promise<IpcResult<WorkProfile>>
+  delete: (id: string) => Promise<IpcResult<{ deleted: boolean }>>
+  check: (profile: WorkProfile) => Promise<IpcResult<ProfileCheckResult>>
+  run: (profile: WorkProfile, options?: ProfileRunOptions) => Promise<IpcResult<ProfileRunResult>>
+  pickApp: () => Promise<IpcResult<string | null>>
+}
+
+export interface PdfApi {
+  merge: (request: MergeRequest) => Promise<IpcResult<PdfOperationResult>>
+  split: (request: SplitRequest) => Promise<IpcResult<PdfOperationResult>>
+  extractPages: (request: ExtractPagesRequest) => Promise<IpcResult<PdfOperationResult>>
+  reorderPages: (request: ReorderPagesRequest) => Promise<IpcResult<PdfOperationResult>>
+  rotatePages: (request: RotatePagesRequest) => Promise<IpcResult<PdfOperationResult>>
+  compress: (request: CompressRequest) => Promise<IpcResult<PdfOperationResult>>
+  imagesToPdf: (request: ImagesToPdfRequest) => Promise<IpcResult<PdfOperationResult>>
+  extractText: (request: ExtractTextRequest) => Promise<IpcResult<PdfOperationResult>>
+  createDocx: (request: CreateDocxRequest) => Promise<IpcResult<PdfOperationResult>>
+  extractDocxText: (request: ExtractDocxTextRequest) => Promise<IpcResult<PdfOperationResult>>
+  inspect: (input: string) => Promise<IpcResult<PdfInspection>>
+  pickPdfFiles: () => Promise<IpcResult<string[] | null>>
+  pickImages: () => Promise<IpcResult<string[] | null>>
+  pickOutputPath: (defaultName?: string) => Promise<IpcResult<string | null>>
+}
+
+export interface AutomationsApi {
+  list: () => Promise<IpcResult<AutomationDefinition[]>>
+  get: (id: string) => Promise<IpcResult<AutomationDefinition | null>>
+  create: (definition: AutomationDefinition) => Promise<IpcResult<AutomationDefinition>>
+  update: (id: string, definition: AutomationDefinition) => Promise<IpcResult<AutomationDefinition>>
+  delete: (id: string) => Promise<IpcResult<{ deleted: boolean }>>
+  preview: (
+    definition: AutomationDefinition | string,
+    variables?: Record<string, string>
+  ) => Promise<IpcResult<AutomationDryRunResult>>
+  run: (
+    definition: AutomationDefinition | string,
+    variables?: Record<string, string>
+  ) => Promise<IpcResult<RunResult>>
+  cancel: (runId: string) => Promise<IpcResult<{ cancelled: boolean }>>
+  onRunEvent: (callback: (event: AutomationRunEvent) => void) => () => void
+}
+
 export interface AutomationCenterApi {
   app: AppApi
   settings: SettingsApi
   safeRoots: SafeRootsApi
   files: FilesApi
+  profiles: ProfilesApi
+  pdf: PdfApi
+  automations: AutomationsApi
 }
