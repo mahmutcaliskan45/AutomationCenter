@@ -8,6 +8,7 @@ import { registerSettingsIpc } from './settings.ipc'
 import { registerAutomationsIpc } from './automations.ipc'
 import { registerHistoryIpc } from './history.ipc'
 import { registerTrashIpc } from './trash.ipc'
+import { registerDashboardIpc } from './dashboard.ipc'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appGetVersion, () => app.getVersion())
@@ -19,4 +20,5 @@ export function registerIpcHandlers(): void {
   registerAutomationsIpc()
   registerHistoryIpc()
   registerTrashIpc()
+  registerDashboardIpc()
 }

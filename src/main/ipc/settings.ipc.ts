@@ -4,6 +4,7 @@ import { IPC } from '../../shared/ipc'
 import { settingKeySchema, settingValueSchemas } from '../../shared/schemas/settings'
 import type { SettingsSetResult } from '../../shared/types/api'
 import { getDb } from '../db/client'
+import { logger, type LogLevel } from '../infra/logger'
 import { createSettingsRepo } from '../repositories/settingsRepo'
 
 function registerSettingsGet(): void {
@@ -38,11 +39,25 @@ function registerSettingsSet(): void {
 
     try {
       createSettingsRepo(getDb()).set(parsedKey.data, parsedValue.data)
-      return { ok: true }
     } catch (error) {
       log.error('[settings:set] Ayar kaydedilemedi:', error)
       return { ok: false, error: 'Ayar kaydedilemedi' }
     }
+
+    // logLevel kaydedildiyse günlük seviyesini çalışma zamanında uygula.
+    // logger henüz initialize edilmediyse setLevel yeni seviyeyi saklar; ilk
+    // initialize çağrısı transport'ları bu seviyeyle kurar. Uygulama hatası
+    // kaydetmeyi başarısız saymaz.
+    if (parsedKey.data === 'logLevel') {
+      try {
+        logger.setLevel(parsedValue.data as LogLevel)
+        logger.info('[settings:set] Günlük seviyesi güncellendi:', parsedValue.data)
+      } catch (error) {
+        log.error('[settings:set] Günlük seviyesi uygulanamadı:', error)
+      }
+    }
+
+    return { ok: true }
   })
 }
 

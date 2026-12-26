@@ -109,6 +109,9 @@ const api: AutomationCenterApi = {
     restore: (fileName) => ipcRenderer.invoke(IPC.trashRestore, fileName),
     purge: (fileName) => ipcRenderer.invoke(IPC.trashPurge, fileName),
     purgeExpired: (olderThanDays) => ipcRenderer.invoke(IPC.trashPurgeExpired, { olderThanDays })
+  },
+  dashboard: {
+    getOverview: () => ipcRenderer.invoke(IPC.dashboardGetOverview)
   }
 }
 

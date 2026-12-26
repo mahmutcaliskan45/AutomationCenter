@@ -67,6 +67,8 @@ export interface OperationsRepo {
     operations: OperationRow[]
     total: number
   }
+  /** undo_status = 'available' olan işlem sayısı (geri alınabilir işlemler). */
+  countUndoAvailable: () => number
 }
 
 function normalizedLimit(limit = 50): number {
@@ -166,6 +168,16 @@ export function createOperationsRepo(db: AppDb): OperationsRepo {
     return { operations: rows, total }
   }
 
+  function countUndoAvailable(): number {
+    return (
+      db
+        .select({ value: count() })
+        .from(operations)
+        .where(eq(operations.undoStatus, 'available'))
+        .get()?.value ?? 0
+    )
+  }
+
   return {
     create,
     updateStatus,
@@ -174,6 +186,7 @@ export function createOperationsRepo(db: AppDb): OperationsRepo {
     getById,
     listByRun,
     listRecent,
-    listOperationsFiltered
+    listOperationsFiltered,
+    countUndoAvailable
   }
 }

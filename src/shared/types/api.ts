@@ -252,6 +252,67 @@ export interface TrashApi {
   purgeExpired: (olderThanDays?: number) => Promise<IpcResult<{ removed: number }>>
 }
 
+export interface DashboardStats {
+  /** Şablonlar hariç kullanıcı otomasyonu sayısı. */
+  automationCount: number
+  profileCount: number
+  runsLast7Days: number
+  runsLast30Days: number
+  /** Son 30 gündeki success / toplam oranı (0..1); hiç çalıştırma yoksa null. */
+  successRate30Days: number | null
+  trashCount: number
+  trashSizeBytes: number
+  undoAvailableCount: number
+}
+
+export interface TopAutomation {
+  automationId: string
+  /** En son çalıştırmanın automation_name snapshot'ı. */
+  name: string
+  runCount: number
+  lastRunAt: number
+  lastStatus: string
+}
+
+export interface FrequentProfile {
+  profileId: string
+  /** En son başlatmanın profile_name snapshot'ı. */
+  name: string
+  launchCount: number
+  lastLaunchAt: number
+}
+
+export interface RecentRun {
+  id: string
+  automationId: string | null
+  automationName: string
+  status: string
+  startedAt: number
+  finishedAt: number | null
+  durationMs: number | null
+  stepCount: number
+}
+
+export interface TrashSummary {
+  count: number
+  sizeBytes: number
+  oldestAt?: number
+}
+
+export interface DashboardOverview {
+  stats: DashboardStats
+  topAutomations: TopAutomation[]
+  frequentProfiles: FrequentProfile[]
+  recentRuns: RecentRun[]
+  trashSummary: TrashSummary
+  /** Snapshot'ın üretildiği an (epoch ms). */
+  generatedAt: number
+}
+
+export interface DashboardApi {
+  getOverview: () => Promise<IpcResult<DashboardOverview>>
+}
+
 export interface AutomationCenterApi {
   app: AppApi
   settings: SettingsApi
@@ -262,4 +323,5 @@ export interface AutomationCenterApi {
   automations: AutomationsApi
   history: HistoryApi
   trash: TrashApi
+  dashboard: DashboardApi
 }

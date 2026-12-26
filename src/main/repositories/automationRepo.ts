@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, count, eq, notLike } from 'drizzle-orm'
 import type { AutomationDefinition } from '../../shared/schemas/automation'
 import type { AppDb } from '../db/client'
 import { automations } from '../db/schema'
@@ -19,6 +19,11 @@ export interface AutomationRepo {
       definition: AutomationDefinition
     }>
   ) => number
+  /**
+   * Kullanıcı otomasyonlarının sayısı: şablonlar (is_template = 1) ve
+   * "template:" önekli kimlikler sayılmaz.
+   */
+  countUserAutomations: () => number
 }
 
 function parseDefinition(row: typeof automations.$inferSelect): AutomationDefinition {
@@ -108,5 +113,14 @@ export function createAutomationRepo(db: AppDb, now: () => number = Date.now): A
     }
     return inserted
   }
-  return { list, get, create, update, delete: remove, seedTemplates }
+  function countUserAutomations(): number {
+    return (
+      db
+        .select({ value: count() })
+        .from(automations)
+        .where(and(eq(automations.isTemplate, 0), notLike(automations.id, 'template:%')))
+        .get()?.value ?? 0
+    )
+  }
+  return { list, get, create, update, delete: remove, seedTemplates, countUserAutomations }
 }

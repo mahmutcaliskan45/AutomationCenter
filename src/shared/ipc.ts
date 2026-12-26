@@ -61,7 +61,8 @@ export const IPC = {
   trashList: 'trash:list',
   trashRestore: 'trash:restore',
   trashPurge: 'trash:purge',
-  trashPurgeExpired: 'trash:purge-expired'
+  trashPurgeExpired: 'trash:purge-expired',
+  dashboardGetOverview: 'dashboard:get-overview'
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]

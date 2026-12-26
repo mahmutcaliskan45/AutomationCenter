@@ -1,4 +1,4 @@
-import { asc, desc, eq } from 'drizzle-orm'
+import { asc, count, desc, eq, gte } from 'drizzle-orm'
 import type { WorkProfile, WorkProfileInput } from '../../shared/schemas/workProfiles'
 import type { AppDb } from '../db/client'
 import { profileLaunches, workProfiles } from '../db/schema'
@@ -20,6 +20,14 @@ export interface WorkProfilesRepo {
   delete: (id: string) => void
   recordLaunch: (launch: ProfileLaunchInput) => void
   listLaunches: (limit?: number) => ProfileLaunchInput[]
+  /** Kayıtlı çalışma profili sayısı. */
+  count: () => number
+  /**
+   * launchedAt >= since olan VE work_profiles tablosunda hâlâ mevcut bir profile
+   * bağlı başlatma kayıtları (INNER JOIN). Silinmiş profillerin ve profileId'si
+   * null olan kayıtlar dönmez. launchedAt ASC, id ASC sıralıdır.
+   */
+  listLaunchesForExistingProfilesSince: (since: number) => ProfileLaunchInput[]
 }
 
 function parseProfile(
@@ -101,5 +109,30 @@ export function createWorkProfilesRepo(db: AppDb): WorkProfilesRepo {
       .all()
   }
 
-  return { list, getById, create, update, delete: remove, recordLaunch, listLaunches }
+  function countProfiles(): number {
+    return db.select({ value: count() }).from(workProfiles).get()?.value ?? 0
+  }
+
+  function listLaunchesForExistingProfilesSince(since: number): ProfileLaunchInput[] {
+    return db
+      .select({ launch: profileLaunches })
+      .from(profileLaunches)
+      .innerJoin(workProfiles, eq(workProfiles.id, profileLaunches.profileId))
+      .where(gte(profileLaunches.launchedAt, since))
+      .orderBy(asc(profileLaunches.launchedAt), asc(profileLaunches.id))
+      .all()
+      .map((row) => row.launch)
+  }
+
+  return {
+    list,
+    getById,
+    create,
+    update,
+    delete: remove,
+    recordLaunch,
+    listLaunches,
+    count: countProfiles,
+    listLaunchesForExistingProfilesSince
+  }
 }

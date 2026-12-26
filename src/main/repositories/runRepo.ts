@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, gte, lte, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, gte, lte, sql, type SQL } from 'drizzle-orm'
 import type { RunStatus, StepResultStatus, StepType } from '../../shared/schemas/automation'
 import type { AppDb } from '../db/client'
-import { automationRunSteps, automationRuns } from '../db/schema'
+import { automationRunSteps, automationRuns, automations } from '../db/schema'
 
 export interface CreateRunInput {
   id: string
@@ -29,6 +29,15 @@ export interface RunFilters {
   fromTimestamp?: number
   toTimestamp?: number
 }
+export interface StatusCount {
+  status: string
+  count: number
+}
+
+export interface RunWithStepCount extends RunRow {
+  stepCount: number
+}
+
 export interface RunRepo {
   createRun: (input: CreateRunInput) => void
   finishRun: (
@@ -49,6 +58,18 @@ export interface RunRepo {
   getRun: (id: string) => RunRow | undefined
   getRunSteps: (runId: string) => RunStepRow[]
   getRunWithSteps: (id: string) => { run: RunRow; steps: RunStepRow[] } | undefined
+  /** startedAt >= since olan çalıştırma sayısı. */
+  countRunsSince: (since: number) => number
+  /** startedAt >= since olan çalıştırmaların durum bazında dağılımı. */
+  countRunsByStatusSince: (since: number) => StatusCount[]
+  /**
+   * startedAt >= since olan VE automations tablosunda hâlâ mevcut bir otomasyona
+   * bağlı çalıştırmalar (INNER JOIN). Silinmiş otomasyonların ve automationId'si
+   * null olan çalıştırmaların kayıtları dönmez. startedAt ASC, id ASC sıralıdır.
+   */
+  listRunsSinceForExistingAutomations: (since: number) => RunRow[]
+  /** En son çalıştırmalar (startedAt DESC, id DESC) + run başına adım sayısı. */
+  listRecentRunsWithStepCount: (limit?: number) => RunWithStepCount[]
 }
 export interface RunRow {
   id: string
@@ -187,6 +208,47 @@ export function createRunRepo(db: AppDb): RunRepo {
     const run = getRun(id)
     return run ? { run, steps: getRunSteps(id) } : undefined
   }
+  function countRunsSince(since: number): number {
+    return (
+      db
+        .select({ value: count() })
+        .from(automationRuns)
+        .where(gte(automationRuns.startedAt, since))
+        .get()?.value ?? 0
+    )
+  }
+  function countRunsByStatusSince(since: number): StatusCount[] {
+    return db
+      .select({ status: automationRuns.status, count: count() })
+      .from(automationRuns)
+      .where(gte(automationRuns.startedAt, since))
+      .groupBy(automationRuns.status)
+      .all()
+  }
+  function listRunsSinceForExistingAutomations(since: number): RunRow[] {
+    return db
+      .select({ run: automationRuns })
+      .from(automationRuns)
+      .innerJoin(automations, eq(automations.id, automationRuns.automationId))
+      .where(gte(automationRuns.startedAt, since))
+      .orderBy(asc(automationRuns.startedAt), asc(automationRuns.id))
+      .all()
+      .map((row) => row.run)
+  }
+  function listRecentRunsWithStepCount(limit = 10): RunWithStepCount[] {
+    // Drizzle sql şablonunda sütunlar niteliksiz basıldığı için (alt sorguda yanlış
+    // tabloya çözümlenir) korelasyonlu alt sorgu tablo adlarıyla açık yazılır.
+    const steps =
+      sql<number>`(select count(*) from automation_run_steps where automation_run_steps.run_id = automation_runs.id)`.mapWith(
+        Number
+      )
+    return db
+      .select({ ...getTableColumns(automationRuns), stepCount: steps })
+      .from(automationRuns)
+      .orderBy(desc(automationRuns.startedAt), desc(automationRuns.id))
+      .limit(normalizedLimit(limit))
+      .all()
+  }
   return {
     createRun,
     finishRun,
@@ -196,6 +258,10 @@ export function createRunRepo(db: AppDb): RunRepo {
     listRunsFiltered,
     getRun,
     getRunSteps,
-    getRunWithSteps
+    getRunWithSteps,
+    countRunsSince,
+    countRunsByStatusSince,
+    listRunsSinceForExistingAutomations,
+    listRecentRunsWithStepCount
   }
 }
