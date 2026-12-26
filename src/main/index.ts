@@ -15,6 +15,11 @@ import { createAutomationRepo } from './repositories/automationRepo'
 import { getHistoryService } from './ipc/history.ipc'
 import { AUTOMATION_TEMPLATES } from '../shared/automationTemplates'
 
+// Paketlenmiş uygulamada userData yolu %APPDATA%\automation-center olsun; Electron'un
+// varsayılanı productName'dir (AutomationCenter). app.whenReady'den ve herhangi bir
+// app.getPath çağrısından önce ayarlanmalıdır.
+app.setName('automation-center')
+
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: MAIN_WINDOW.width,
@@ -58,7 +63,10 @@ app.whenReady().then(async () => {
 
   // Dosya günlüğü DB'den önce hazır olmalı.
   await logger.initialize()
-  logger.info('[app] Uygulama başlatıldı', { version: app.getVersion() })
+  logger.info('[app] Uygulama başlatıldı', {
+    version: app.getVersion(),
+    userData: app.getPath('userData')
+  })
 
   // Sanity: kullanıcı ana klasörü her zaman izinli olmalı.
   try {

@@ -3,7 +3,7 @@
 Windows için kişisel masaüstü otomasyon uygulaması. Yerel çalışır, çevrimdışı, ticari değil.
 
 ## Stack (kesin)
-- Electron 31+ (electron-vite), React 18, TypeScript strict
+- Electron 44 (electron-vite), React 18, TypeScript strict
 - Tailwind + shadcn/ui (koyu tema varsayılan), lucide-react
 - react-router-dom (HashRouter), Zustand
 - better-sqlite3 + Drizzle ORM, Zod
@@ -27,7 +27,16 @@ Windows için kişisel masaüstü otomasyon uygulaması. Yerel çalışır, çev
 - `src/shared/{ipc.ts,schemas,types,constants.ts}`
 
 ## Komutlar
-- `npm run dev` / `build` / `typecheck` / `lint` / `test`
+- `npm run dev` / `typecheck` / `lint` / `test` / `build`
+- `npm run build:unpack` → `release/win-unpacked/AutomationCenter.exe`
+- `npm run build:win` → `release/AutomationCenter-<version>-setup.exe` (NSIS, x64, imzasız)
+
+## Paketleme kuralları
+- `electron-builder.yml`: `directories.output: release`; `files: out/** + package.json` (üretim node_modules otomatik); `extraResources: drizzle → drizzle`, `resources/icon.ico → icon.ico`; `asarUnpack: resources/** + better-sqlite3 .node`.
+- `npmRebuild: false` — better-sqlite3 13.x N-API prebuild kullanır (`scripts/postinstall-native.mjs` doğrular); node-gyp/Python çalıştırma.
+- `src/main/index.ts` en üstünde `app.setName('automation-center')` kalmalı (userData = `%APPDATA%\automation-center`).
+- `electron-log/main` yalnızca statik import edilir (logger.ts); dinamik import `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı üretir.
+- Yeni native bağımlılık eklenirse `npmRebuild: false` yeniden değerlendirilmeli.
 
 ## Çalışma kuralları
 - Görev dışına çıkma, gereksiz bağımlılık ekleme.

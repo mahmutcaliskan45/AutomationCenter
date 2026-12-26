@@ -1,6 +1,8 @@
 import { mkdirSync } from 'fs'
 import { join } from 'path'
 import { inspect } from 'util'
+import log from 'electron-log/main'
+import { appPaths } from './appPaths'
 
 export type LogLevel = 'error' | 'warn' | 'info' | 'debug'
 
@@ -94,25 +96,24 @@ async function doInitialize(): Promise<void> {
   }
 
   try {
-    const electronLogModule = await import('electron-log/main')
-    const log = ((electronLogModule as unknown as { default?: ElectronLogLike }).default ??
-      electronLogModule) as unknown as ElectronLogLike
-    const { appPaths } = await import('./appPaths')
-
+    // electron-log/main Node/Electron-main ortamında güvenle yüklenir (statik import).
+    // electron-log'u yalnızca gerçek Electron ana sürecinde bağlarız; test/saf Node
+    // ortamında yukarıdaki erken dönüş sayesinde hiç dokunulmaz.
+    const instance = log as unknown as ElectronLogLike
     const logsDir = appPaths.logsDir
     mkdirSync(logsDir, { recursive: true })
 
-    log.transports.file.resolvePathFn = () => join(logsDir, 'main.log')
-    log.transports.file.maxSize = MAX_LOG_FILE_SIZE
-    log.transports.file.level = currentLevel
-    log.transports.console.level = currentLevel
+    instance.transports.file.resolvePathFn = () => join(logsDir, 'main.log')
+    instance.transports.file.maxSize = MAX_LOG_FILE_SIZE
+    instance.transports.file.level = currentLevel
+    instance.transports.console.level = currentLevel
 
-    electronLog = log
+    electronLog = instance
     backend = {
-      info: (message) => log.info(message),
-      warn: (message) => log.warn(message),
-      error: (message) => log.error(message),
-      debug: (message) => log.debug(message)
+      info: (message) => instance.info(message),
+      warn: (message) => instance.warn(message),
+      error: (message) => instance.error(message),
+      debug: (message) => instance.debug(message)
     }
   } catch (error) {
     console.warn('[logger] electron-log başlatılamadı; konsol moduna düşüldü:', error)

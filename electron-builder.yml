@@ -2,24 +2,36 @@ appId: com.personal.automationcenter
 productName: AutomationCenter
 directories:
   buildResources: build
+  output: release
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,AGENTS.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,vitest.config.mts,tailwind.config.js,postcss.config.js,components.json}'
+  - out/**
+  - package.json
 asarUnpack:
   - resources/**
+  - '**/node_modules/better-sqlite3/**/*.node'
 extraResources:
   - from: drizzle
     to: drizzle
+  - from: resources/icon.ico
+    to: icon.ico
+extraMetadata:
+  name: automation-center
+# better-sqlite3 13.x, N-API ön-derlenmiş ikilisiyle (prebuilds/win32-x64.node) gelir;
+# postinstall-native.mjs bu ikilinin Electron çalışma zamanında yüklendiğini doğrular.
+# electron-builder'ın @electron/rebuild adımı node-gyp (Python + MSVC) gerektirdiğinden
+# atlanır; paketlenmiş uygulama aynı prebuild'i kullanır.
+npmRebuild: false
 win:
   executableName: AutomationCenter
   target:
     - nsis
 nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
   artifactName: AutomationCenter-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
+  shortcutName: AutomationCenter
+  uninstallDisplayName: AutomationCenter
   createDesktopShortcut: always
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false

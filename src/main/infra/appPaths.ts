@@ -1,13 +1,26 @@
 import { app } from 'electron'
 import { join } from 'path'
 
+export interface MigrationDirEnv {
+  isPackaged: boolean
+  resourcesPath: string
+  cwd: string
+}
+
 /**
- * Dev modunda migration'lar proje kökündeki `drizzle/` klasöründen,
+ * Dev modunda migration'lar proje kökündeki `drizzle/` klasöründen (cwd),
  * paketlenmiş uygulamada `process.resourcesPath/drizzle` klasöründen okunur.
+ * Bağımlılıklar isteğe bağlı enjekte edilebilir; verilmezse Electron `app` ve
+ * `process` değerleri kullanılır (Vitest'te Electron `app` olmadan da çalışır).
  */
-function resolveMigrationsDir(): string {
-  const isPackaged = typeof app?.isPackaged === 'boolean' ? app.isPackaged : false
-  return isPackaged ? join(process.resourcesPath, 'drizzle') : join(process.cwd(), 'drizzle')
+export function resolveMigrationsDir(env: Partial<MigrationDirEnv> = {}): string {
+  const isPackaged =
+    env.isPackaged ?? (typeof app?.isPackaged === 'boolean' ? app.isPackaged : false)
+  if (isPackaged) {
+    const resourcesPath = env.resourcesPath ?? process.resourcesPath
+    return join(resourcesPath, 'drizzle')
+  }
+  return join(env.cwd ?? process.cwd(), 'drizzle')
 }
 
 /**
