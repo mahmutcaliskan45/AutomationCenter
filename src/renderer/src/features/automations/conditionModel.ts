@@ -1,8 +1,56 @@
+import { t as translate, type I18nKey, type TranslationParams } from '../../../../shared/i18n'
 import {
   conditionSchema,
   type Condition,
   type ConditionValue
 } from '../../../../shared/schemas/automation'
+
+type TranslateFn = (key: I18nKey, params?: TranslationParams) => string
+const defaultTranslate: TranslateFn = (key, params) => translate(key, params, 'tr')
+
+/** Koşul operatörlerinin görünen etiket anahtarları (ConditionBuilder kullanır). */
+export const CONDITION_OP_KEYS = {
+  eq: 'automations.condition.op.eq',
+  neq: 'automations.condition.op.neq',
+  gt: 'automations.condition.op.gt',
+  gte: 'automations.condition.op.gte',
+  lt: 'automations.condition.op.lt',
+  lte: 'automations.condition.op.lte',
+  contains: 'automations.condition.op.contains',
+  startsWith: 'automations.condition.op.startsWith',
+  endsWith: 'automations.condition.op.endsWith',
+  matches: 'automations.condition.op.matches'
+} as const satisfies Record<ConditionBuilderRow['op'], I18nKey>
+
+/** Karşılaştırma değeri türlerinin görünen etiket anahtarları. */
+export const CONDITION_KIND_KEYS = {
+  var: 'automations.condition.kind.var',
+  text: 'automations.condition.kind.text'
+} as const satisfies Record<'var' | 'text', I18nKey>
+
+/** Sol/sağ değer seçicisinde listelenen yerleşik değişkenler ve etiket anahtarları. */
+export const BUILT_IN_CONDITION_VARS = [
+  'fileSizeMB',
+  'fileCount',
+  'fileName',
+  'fileExt',
+  'lastError',
+  'date',
+  'runId'
+] as const
+
+export const CONDITION_VAR_KEYS: Record<
+  (typeof BUILT_IN_CONDITION_VARS)[number],
+  I18nKey
+> = {
+  fileSizeMB: 'automations.condition.vars.fileSizeMB',
+  fileCount: 'automations.condition.vars.fileCount',
+  fileName: 'automations.condition.vars.fileName',
+  fileExt: 'automations.condition.vars.fileExt',
+  lastError: 'automations.condition.vars.lastError',
+  date: 'automations.condition.vars.date',
+  runId: 'automations.condition.vars.runId'
+}
 
 export type ConditionBuilderRow = {
   id: string
@@ -84,7 +132,8 @@ export function builderToCondition(model: ConditionBuilderModel): Condition {
 }
 
 export function validateCondition(
-  model: ConditionBuilderModel
+  model: ConditionBuilderModel,
+  t: TranslateFn = defaultTranslate
 ): { ok: true; data: Condition } | { ok: false; error: string } {
   try {
     const ast = builderToCondition(model)
@@ -93,7 +142,10 @@ export function validateCondition(
       return { ok: false, error: parsed.error.issues.map((issue) => issue.message).join('; ') }
     return { ok: true, data: parsed.data }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Geçersiz koşul' }
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : t('automations.condition.invalid')
+    }
   }
 }
 

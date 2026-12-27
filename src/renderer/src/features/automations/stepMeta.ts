@@ -15,135 +15,200 @@ import {
   Split,
   Tag
 } from 'lucide-react'
+import { t as translate, type I18nKey, type TranslationParams } from '../../../../shared/i18n'
 import type { AutomationStep, StepType } from '../../../../shared/schemas/automation'
+
+export type TranslateFn = (key: I18nKey, params?: TranslationParams) => string
+
+const defaultTranslate: TranslateFn = (key, params) => translate(key, params, 'tr')
+
+export type StepCategory = 'files' | 'pdf' | 'apps' | 'flow'
+
+/** Adım ekleme dialogundaki kategori sırası. */
+export const STEP_CATEGORIES: StepCategory[] = ['files', 'pdf', 'apps', 'flow']
 
 export interface StepMeta {
   type: StepType
-  label: string
-  category: 'Dosya' | 'PDF' | 'Uygulama/Çalışma' | 'Akış'
+  labelKey: I18nKey
+  category: StepCategory
   icon: LucideIcon
-  summary: (step: { type: StepType; params: Record<string, unknown>; id: string }) => string
+  summary: (
+    step: { type: StepType; params: Record<string, unknown>; id: string },
+    t?: TranslateFn
+  ) => string
 }
 
-const pathSummary = (value: unknown): string =>
-  typeof value === 'string' && value ? value : 'Yol seçilmedi'
+const pathSummary = (value: unknown, t: TranslateFn): string =>
+  typeof value === 'string' && value ? value : t('automations.stepMeta.noPath')
 
-export const STEP_META: Record<StepType, StepMeta> = {
+type StepSummaryInput = { type: StepType; params: Record<string, unknown>; id: string }
+type RawStepMeta = Omit<StepMeta, 'summary'> & {
+  summary: (step: StepSummaryInput, t: TranslateFn) => string
+}
+
+const RAW_STEP_META: Record<StepType, RawStepMeta> = {
   scanFolder: {
     type: 'scanFolder',
-    label: 'Klasör Tara',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.scanFolder',
+    category: 'files',
     icon: Files,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'scanFolder'
-        ? `Tara: ${pathSummary(step.params.dir)}${step.params.recursive ? ' · Alt klasörler dahil' : ''}`
+        ? t('automations.stepMeta.scanFolder.summary', {
+            path: pathSummary(step.params.dir, t),
+            suffix: step.params.recursive ? t('automations.stepMeta.scanFolder.recursive') : ''
+          })
         : ''
   },
   moveFile: {
     type: 'moveFile',
-    label: 'Dosya Taşı',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.moveFile',
+    category: 'files',
     icon: FolderInput,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'moveFile'
-        ? `Taşı: ${pathSummary(step.params.targetDir)} · ${step.params.overwrite ?? 'rename'}`
+        ? t('automations.stepMeta.moveFile.summary', {
+            path: pathSummary(step.params.targetDir, t),
+            policy: String(step.params.overwrite ?? 'rename')
+          })
         : ''
   },
   copyFile: {
     type: 'copyFile',
-    label: 'Dosya Kopyala',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.copyFile',
+    category: 'files',
     icon: Copy,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'copyFile'
-        ? `Kopyala: ${pathSummary(step.params.targetDir)} · ${step.params.overwrite ?? 'rename'}`
+        ? t('automations.stepMeta.copyFile.summary', {
+            path: pathSummary(step.params.targetDir, t),
+            policy: String(step.params.overwrite ?? 'rename')
+          })
         : ''
   },
   renameFile: {
     type: 'renameFile',
-    label: 'Dosya Yeniden Adlandır',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.renameFile',
+    category: 'files',
     icon: Tag,
-    summary: (step) => (step.type === 'renameFile' ? `Desen: ${step.params.pattern}` : '')
+    summary: (step, t) =>
+      step.type === 'renameFile'
+        ? t('automations.stepMeta.renameFile.summary', { pattern: String(step.params.pattern) })
+        : ''
   },
   createFolder: {
     type: 'createFolder',
-    label: 'Klasör Oluştur',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.createFolder',
+    category: 'files',
     icon: FolderOpen,
-    summary: (step) =>
-      step.type === 'createFolder' ? `Oluştur: ${pathSummary(step.params.path)}` : ''
+    summary: (step, t) =>
+      step.type === 'createFolder'
+        ? t('automations.stepMeta.createFolder.summary', {
+            path: pathSummary(step.params.path, t)
+          })
+        : ''
   },
   filterFiles: {
     type: 'filterFiles',
-    label: 'Dosyaları Filtrele',
-    category: 'Dosya',
+    labelKey: 'automations.stepType.filterFiles',
+    category: 'files',
     icon: Filter,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'filterFiles'
-        ? summarizeFilter((step.params.filter as Parameters<typeof summarizeFilter>[0]) ?? {})
+        ? summarizeFilter(
+            (step.params.filter as Parameters<typeof summarizeFilter>[0]) ?? {},
+            t
+          )
         : ''
   },
   mergePdf: {
     type: 'mergePdf',
-    label: 'PDF Birleştir',
-    category: 'PDF',
+    labelKey: 'automations.stepType.mergePdf',
+    category: 'pdf',
     icon: Merge,
-    summary: (step) =>
-      step.type === 'mergePdf' ? `Çıktı: ${pathSummary(step.params.outputPath)}` : ''
+    summary: (step, t) =>
+      step.type === 'mergePdf'
+        ? t('automations.stepMeta.mergePdf.summary', {
+            path: pathSummary(step.params.outputPath, t)
+          })
+        : ''
   },
   splitPdf: {
     type: 'splitPdf',
-    label: 'PDF Böl',
-    category: 'PDF',
+    labelKey: 'automations.stepType.splitPdf',
+    category: 'pdf',
     icon: Split,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'splitPdf'
-        ? `${step.params.mode === 'everyPage' ? 'Her sayfa ayrı' : 'Aralıklarla böl'} · ${pathSummary(step.params.outputDir)}`
+        ? t('automations.stepMeta.splitPdf.summary', {
+            mode:
+              step.params.mode === 'everyPage'
+                ? t('automations.stepMeta.splitPdf.everyPage')
+                : t('automations.stepMeta.splitPdf.ranges'),
+            path: pathSummary(step.params.outputDir, t)
+          })
         : ''
   },
   launchApp: {
     type: 'launchApp',
-    label: 'Uygulama Başlat',
-    category: 'Uygulama/Çalışma',
+    labelKey: 'automations.stepType.launchApp',
+    category: 'apps',
     icon: Play,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'launchApp'
-        ? `Başlat: ${String(step.params.name ?? '')}${Array.isArray(step.params.args) && step.params.args.length ? ` · ${step.params.args.map(String).join(' ')}` : ''}`
+        ? t('automations.stepMeta.launchApp.summary', {
+            name: String(step.params.name ?? ''),
+            args:
+              Array.isArray(step.params.args) && step.params.args.length
+                ? t('automations.stepMeta.launchApp.argsSuffix', {
+                    args: step.params.args.map(String).join(' ')
+                  })
+                : ''
+          })
         : ''
   },
   openFolder: {
     type: 'openFolder',
-    label: 'Klasör Aç',
-    category: 'Uygulama/Çalışma',
+    labelKey: 'automations.stepType.openFolder',
+    category: 'apps',
     icon: FolderOpen,
-    summary: (step) => (step.type === 'openFolder' ? `Aç: ${pathSummary(step.params.path)}` : '')
+    summary: (step, t) =>
+      step.type === 'openFolder'
+        ? t('automations.stepMeta.openFolder.summary', {
+            path: pathSummary(step.params.path, t)
+          })
+        : ''
   },
   openDocument: {
     type: 'openDocument',
-    label: 'Belge Aç',
-    category: 'Uygulama/Çalışma',
+    labelKey: 'automations.stepType.openDocument',
+    category: 'apps',
     icon: FileText,
-    summary: (step) => (step.type === 'openDocument' ? `Aç: ${pathSummary(step.params.path)}` : '')
+    summary: (step, t) =>
+      step.type === 'openDocument'
+        ? t('automations.stepMeta.openDocument.summary', {
+            path: pathSummary(step.params.path, t)
+          })
+        : ''
   },
   wait: {
     type: 'wait',
-    label: 'Bekle',
-    category: 'Akış',
+    labelKey: 'automations.stepType.wait',
+    category: 'flow',
     icon: Clock3,
     summary: (step) => (step.type === 'wait' ? `${step.params.milliseconds} ms` : '')
   },
   askUser: {
     type: 'askUser',
-    label: 'Kullanıcıya Sor',
-    category: 'Akış',
+    labelKey: 'automations.stepType.askUser',
+    category: 'flow',
     icon: FileQuestion,
     summary: (step) => (step.type === 'askUser' ? String(step.params.title ?? '') : '')
   },
   notify: {
     type: 'notify',
-    label: 'Bildirim',
-    category: 'Akış',
+    labelKey: 'automations.stepType.notify',
+    category: 'flow',
     icon: Bell,
     summary: (step) =>
       step.type === 'notify'
@@ -152,43 +217,68 @@ export const STEP_META: Record<StepType, StepMeta> = {
   },
   report: {
     type: 'report',
-    label: 'Rapor Oluştur',
-    category: 'Akış',
+    labelKey: 'automations.stepType.report',
+    category: 'flow',
     icon: FileSpreadsheet,
-    summary: (step) =>
+    summary: (step, t) =>
       step.type === 'report'
-        ? `${step.params.format ?? 'json'} · ${pathSummary(step.params.outputPath)}`
+        ? `${step.params.format ?? 'json'} · ${pathSummary(step.params.outputPath, t)}`
         : ''
   }
 }
 
-export function summarizeFilter(filter: {
-  extensions?: string[]
-  namePattern?: string
-  minSizeMB?: number
-  maxSizeMB?: number
-  modifiedAfter?: number
-  modifiedBefore?: number
-}): string {
+/** Özetleyicileri varsayılan TR çevirmenle sarar; bileşenler kendi `t`'sini geçirir. */
+export const STEP_META = Object.fromEntries(
+  (Object.keys(RAW_STEP_META) as StepType[]).map((type) => {
+    const meta = RAW_STEP_META[type]
+    return [
+      type,
+      {
+        ...meta,
+        summary: (step: StepSummaryInput, t: TranslateFn = defaultTranslate) =>
+          meta.summary(step, t)
+      }
+    ]
+  })
+) as Record<StepType, StepMeta>
+
+export function summarizeFilter(
+  filter: {
+    extensions?: string[]
+    namePattern?: string
+    minSizeMB?: number
+    maxSizeMB?: number
+    modifiedAfter?: number
+    modifiedBefore?: number
+  },
+  t: TranslateFn = defaultTranslate
+): string {
   const parts: string[] = []
   if (filter.extensions?.length)
     parts.push(filter.extensions.map((item) => `.${item.replace(/^\./, '')}`).join(', '))
-  if (filter.namePattern) parts.push(`Ad: ${filter.namePattern}`)
+  if (filter.namePattern)
+    parts.push(t('automations.stepMeta.filter.name', { pattern: filter.namePattern }))
   if (filter.minSizeMB !== undefined || filter.maxSizeMB !== undefined)
-    parts.push(`Boyut: ${filter.minSizeMB ?? 0}-${filter.maxSizeMB ?? '∞'} MB`)
+    parts.push(
+      t('automations.stepMeta.filter.size', {
+        min: filter.minSizeMB ?? 0,
+        max: filter.maxSizeMB ?? '∞'
+      })
+    )
   if (filter.modifiedAfter !== undefined || filter.modifiedBefore !== undefined)
-    parts.push('Tarih filtresi')
-  return parts.join(' · ') || 'Tüm dosyalar'
+    parts.push(t('automations.stepMeta.filter.date'))
+  return parts.join(' · ') || t('automations.stepMeta.filter.all')
 }
 
 export function getStepMeta(type: StepType): StepMeta {
   return STEP_META[type]
 }
 
-export function getStepSummary(step: AutomationStep): string {
+export function getStepSummary(step: AutomationStep, t: TranslateFn = defaultTranslate): string {
   const meta = STEP_META[step.type]
   return meta.summary(
-    step as unknown as { type: StepType; params: Record<string, unknown>; id: string }
+    step as unknown as { type: StepType; params: Record<string, unknown>; id: string },
+    t
   )
 }
 

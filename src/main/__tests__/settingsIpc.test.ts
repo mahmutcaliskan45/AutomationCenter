@@ -4,6 +4,7 @@ import log from 'electron-log/main'
 import { IPC } from '../../shared/ipc'
 import type { SettingsSetResult } from '../../shared/types/api'
 import { createDb, type DbHandle } from '../db/client'
+import { getCurrentLanguage, setCurrentLanguage } from '../infra/currentLanguage'
 import { logger } from '../infra/logger'
 import { registerSettingsIpc } from '../ipc/settings.ipc'
 
@@ -97,16 +98,20 @@ describe('settings ipc — logLevel runtime uygulaması', () => {
     expect(getSetting(undefined, 'language')).toBe('en')
     expect(send).toHaveBeenCalledTimes(1)
     expect(send).toHaveBeenCalledWith(IPC.settingsLanguageChanged, { language: 'en' })
+    expect(getCurrentLanguage()).toBe('en')
     expect(infoSpy).toHaveBeenCalled()
+    setCurrentLanguage('tr')
   })
 
   it('geçersiz language reddedilir; yayın yapılmaz ve ayar yazılmaz', () => {
     const send = vi.fn()
     const event = { sender: { send } }
 
+    setCurrentLanguage('tr')
     const result = setSetting(event, 'language', 'de') as SettingsSetResult
 
     expect(result.ok).toBe(false)
+    expect(getCurrentLanguage()).toBe('tr')
     expect(send).not.toHaveBeenCalled()
     expect(getSetting(undefined, 'language')).toBeUndefined()
   })

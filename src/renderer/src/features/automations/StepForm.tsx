@@ -4,6 +4,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import { Select } from '@renderer/components/ui/select'
 import { Checkbox } from '@renderer/components/ui/checkbox'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { ConditionBuilder } from './ConditionBuilder'
 import type { ConditionBuilderModel } from './conditionModel'
 import { conditionToBuilder, validateCondition } from './conditionModel'
@@ -26,6 +27,7 @@ function FieldPicker({
   folder?: boolean
   files?: boolean
 }): React.JSX.Element {
+  const { t } = useTranslation()
   async function pick(): Promise<void> {
     if (folder) {
       const response = await window.api.files.pickFolder()
@@ -46,7 +48,7 @@ function FieldPicker({
           onClick={() => void pick()}
           disabled={!folder && !files}
         >
-          Seç
+          {t('automations.steps.common.pick')}
         </Button>
       </div>
     </div>
@@ -60,6 +62,7 @@ function FileFilterFields({
   value: Record<string, unknown>
   onChange: (value: Record<string, unknown>) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const extensions = Array.isArray(value.extensions) ? (value.extensions as string[]) : []
   const [extensionText, setExtensionText] = useState(extensions.join(', '))
   function applyExtensions(text: string): void {
@@ -75,7 +78,9 @@ function FileFilterFields({
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Uzantılar (virgülle)</label>
+        <label className="text-xs text-muted-foreground">
+          {t('automations.steps.common.filter.extensions')}
+        </label>
         <Input
           value={extensionText}
           onChange={(event) => applyExtensions(event.target.value)}
@@ -83,14 +88,18 @@ function FileFilterFields({
         />
       </div>
       <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">İsim kalıbı</label>
+        <label className="text-xs text-muted-foreground">
+          {t('automations.steps.common.filter.namePattern')}
+        </label>
         <Input
           value={typeof value.namePattern === 'string' ? value.namePattern : ''}
           onChange={(event) => onChange({ ...value, namePattern: event.target.value || undefined })}
         />
       </div>
       <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Min. boyut (MB)</label>
+        <label className="text-xs text-muted-foreground">
+          {t('automations.steps.common.filter.minSizeMB')}
+        </label>
         <Input
           type="number"
           value={typeof value.minSizeMB === 'number' ? value.minSizeMB : ''}
@@ -103,7 +112,9 @@ function FileFilterFields({
         />
       </div>
       <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Maks. boyut (MB)</label>
+        <label className="text-xs text-muted-foreground">
+          {t('automations.steps.common.filter.maxSizeMB')}
+        </label>
         <Input
           type="number"
           value={typeof value.maxSizeMB === 'number' ? value.maxSizeMB : ''}
@@ -120,6 +131,7 @@ function FileFilterFields({
 }
 
 export function StepForm({ step, onChange }: Props): React.JSX.Element {
+  const { t } = useTranslation()
   const [conditionModel, setConditionModel] = useState<ConditionBuilderModel | null>(() =>
     step.condition ? conditionToBuilder(step.condition as Condition) : null
   )
@@ -134,7 +146,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       onChange({ ...step, condition: undefined })
       return
     }
-    const result = validateCondition(model)
+    const result = validateCondition(model, t)
     setConditionError(result.ok ? undefined : result.error)
     if (result.ok) onChange({ ...step, condition: result.data })
   }
@@ -146,7 +158,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <FieldPicker
-            label="Taranacak klasör"
+            label={t('automations.steps.scanFolder.dir.label')}
             folder
             value={String(params.dir ?? '')}
             onChange={(value) => setParams({ ...params, dir: value })}
@@ -155,7 +167,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
             checked={Boolean(params.recursive)}
             onChange={(event) => setParams({ ...params, recursive: event.target.checked })}
           />
-          <span className="ml-2 text-sm">Alt klasörler dahil</span>
+          <span className="ml-2 text-sm">{t('automations.steps.scanFolder.recursive')}</span>
           {params.filter && (
             <FileFilterFields
               value={params.filter as Record<string, unknown>}
@@ -178,19 +190,23 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <FieldPicker
-            label="Hedef klasör"
+            label={t('automations.steps.moveFile.targetDir.label')}
             folder
             value={String(params.targetDir ?? '')}
             onChange={(value) => setParams({ ...params, targetDir: value })}
           />
-          <label className="text-xs text-muted-foreground">Çakışma politikası</label>
+          <label className="text-xs text-muted-foreground">
+            {t('automations.steps.moveFile.overwrite.label')}
+          </label>
           <Select
             value={String(params.overwrite ?? 'rename')}
             onChange={(event) => setParams({ ...params, overwrite: event.target.value })}
           >
-            <option value="skip">Atla</option>
-            <option value="rename">Yeniden adlandır</option>
-            <option value="overwrite">Üzerine yaz</option>
+            <option value="skip">{t('automations.steps.moveFile.overwrite.skip')}</option>
+            <option value="rename">{t('automations.steps.moveFile.overwrite.rename')}</option>
+            <option value="overwrite">
+              {t('automations.steps.moveFile.overwrite.overwrite')}
+            </option>
           </Select>
           {step.type === 'copyFile' && (
             <>
@@ -200,7 +216,9 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
                   setParams({ ...params, preserveTimestamps: event.target.checked })
                 }
               />
-              <span className="ml-2 text-sm">Tarihleri koru</span>
+              <span className="ml-2 text-sm">
+                {t('automations.steps.copyFile.preserveTimestamps')}
+              </span>
             </>
           )}
         </>
@@ -209,11 +227,13 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
     case 'renameFile':
       specific = (
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Desen ({'{n}'})</label>
+          <label className="text-xs text-muted-foreground">
+            {t('automations.steps.renameFile.pattern.label')}
+          </label>
           <Input
             value={String(params.pattern ?? '')}
             onChange={(event) => setParams({ ...params, pattern: event.target.value })}
-            placeholder="dosya_{n}"
+            placeholder={t('automations.steps.renameFile.pattern.placeholder')}
           />
         </div>
       )
@@ -221,7 +241,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
     case 'createFolder':
       specific = (
         <FieldPicker
-          label="Oluşturulacak yol"
+          label={t('automations.steps.createFolder.path.label')}
           folder
           value={String(params.path ?? '')}
           onChange={(value) => setParams({ ...params, path: value })}
@@ -232,7 +252,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <FieldPicker
-            label="Çıktı PDF yolu"
+            label={t('automations.steps.mergePdf.outputPath.label')}
             value={String(params.outputPath ?? '')}
             onChange={(value) => setParams({ ...params, outputPath: value })}
           />
@@ -240,7 +260,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
             checked={Boolean(params.overwrite)}
             onChange={(event) => setParams({ ...params, overwrite: event.target.checked })}
           />
-          <span className="ml-2 text-sm">Üzerine yaz</span>
+          <span className="ml-2 text-sm">{t('automations.steps.mergePdf.overwrite')}</span>
         </>
       )
       break
@@ -248,24 +268,26 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <FieldPicker
-            label="Girdi PDF"
+            label={t('automations.steps.splitPdf.input.label')}
             files
             value={String(params.input ?? '')}
             onChange={(value) => setParams({ ...params, input: value })}
           />
           <FieldPicker
-            label="Çıktı klasörü"
+            label={t('automations.steps.splitPdf.outputDir.label')}
             folder
             value={String(params.outputDir ?? '')}
             onChange={(value) => setParams({ ...params, outputDir: value })}
           />
-          <label className="text-xs text-muted-foreground">Bölme modu</label>
+          <label className="text-xs text-muted-foreground">
+            {t('automations.steps.splitPdf.mode.label')}
+          </label>
           <Select
             value={String(params.mode)}
             onChange={(event) => setParams({ ...params, mode: event.target.value })}
           >
-            <option value="everyPage">Her sayfa</option>
-            <option value="ranges">Aralıklar</option>
+            <option value="everyPage">{t('automations.steps.splitPdf.mode.everyPage')}</option>
+            <option value="ranges">{t('automations.steps.splitPdf.mode.ranges')}</option>
           </Select>
           {params.mode === 'ranges' && (
             <Input
@@ -289,20 +311,24 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">Uygulama adı</label>
+            <label className="text-xs text-muted-foreground">
+              {t('automations.steps.launchApp.name.label')}
+            </label>
             <Input
               value={String(params.name ?? '')}
               onChange={(event) => setParams({ ...params, name: event.target.value })}
             />
           </div>
           <FieldPicker
-            label="Uygulama yolu (opsiyonel)"
+            label={t('automations.steps.launchApp.path.label')}
             files
             value={String(params.path ?? '')}
             onChange={(value) => setParams({ ...params, path: value })}
           />
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">Argümanlar (virgülle)</label>
+            <label className="text-xs text-muted-foreground">
+              {t('automations.steps.launchApp.args.label')}
+            </label>
             <Input
               value={(params.args as string[] | undefined)?.join(', ') ?? ''}
               onChange={(event) =>
@@ -322,7 +348,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
     case 'openFolder':
       specific = (
         <FieldPicker
-          label="Açılacak klasör"
+          label={t('automations.steps.openFolder.path.label')}
           folder
           value={String(params.path ?? '')}
           onChange={(value) => setParams({ ...params, path: value })}
@@ -332,7 +358,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
     case 'openDocument':
       specific = (
         <FieldPicker
-          label="Açılacak belge"
+          label={t('automations.steps.openDocument.path.label')}
           files
           value={String(params.path ?? '')}
           onChange={(value) => setParams({ ...params, path: value })}
@@ -350,7 +376,9 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
             onChange={(event) => setParams({ ...params, milliseconds: Number(event.target.value) })}
           />
           <p className="text-xs text-muted-foreground">
-            {Math.floor(Number(params.milliseconds ?? 0) / 1000)} saniye
+            {t('automations.steps.wait.milliseconds.hint', {
+              seconds: Math.floor(Number(params.milliseconds ?? 0) / 1000)
+            })}
           </p>
         </>
       )
@@ -361,23 +389,23 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
           <Input
             value={String(params.title ?? '')}
             onChange={(event) => setParams({ ...params, title: event.target.value })}
-            placeholder="Başlık"
+            placeholder={t('automations.steps.askUser.title.placeholder')}
           />
           <textarea
             className="min-h-20 w-full rounded-md border border-input bg-background p-3 text-sm"
             value={String(params.message ?? '')}
             onChange={(event) => setParams({ ...params, message: event.target.value })}
-            placeholder="Mesaj"
+            placeholder={t('automations.steps.askUser.message.placeholder')}
           />
           <Input
             value={String(params.confirmText ?? '')}
             onChange={(event) => setParams({ ...params, confirmText: event.target.value })}
-            placeholder="Onay metni"
+            placeholder={t('automations.steps.askUser.confirmText.placeholder')}
           />
           <Input
             value={String(params.cancelText ?? '')}
             onChange={(event) => setParams({ ...params, cancelText: event.target.value })}
-            placeholder="İptal metni"
+            placeholder={t('automations.steps.askUser.cancelText.placeholder')}
           />
         </>
       )
@@ -388,21 +416,21 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
           <Input
             value={String(params.title ?? '')}
             onChange={(event) => setParams({ ...params, title: event.target.value })}
-            placeholder="Başlık"
+            placeholder={t('automations.steps.notify.title.placeholder')}
           />
           <textarea
             className="min-h-20 w-full rounded-md border border-input bg-background p-3 text-sm"
             value={String(params.message ?? '')}
             onChange={(event) => setParams({ ...params, message: event.target.value })}
-            placeholder="Mesaj"
+            placeholder={t('automations.steps.notify.message.placeholder')}
           />
           <Select
             value={String(params.level ?? 'info')}
             onChange={(event) => setParams({ ...params, level: event.target.value })}
           >
-            <option value="info">Bilgi</option>
-            <option value="warning">Uyarı</option>
-            <option value="error">Hata</option>
+            <option value="info">{t('automations.steps.notify.level.info')}</option>
+            <option value="warning">{t('automations.steps.notify.level.warning')}</option>
+            <option value="error">{t('automations.steps.notify.level.error')}</option>
           </Select>
         </>
       )
@@ -411,7 +439,7 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
       specific = (
         <>
           <FieldPicker
-            label="Rapor çıktı yolu"
+            label={t('automations.steps.report.outputPath.label')}
             value={String(params.outputPath ?? '')}
             onChange={(value) => setParams({ ...params, outputPath: value })}
           />
@@ -419,15 +447,15 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
             value={String(params.format ?? 'json')}
             onChange={(event) => setParams({ ...params, format: event.target.value })}
           >
-            <option value="json">JSON</option>
-            <option value="md">Markdown</option>
-            <option value="txt">Metin</option>
+            <option value="json">{t('automations.steps.report.format.json')}</option>
+            <option value="md">{t('automations.steps.report.format.md')}</option>
+            <option value="txt">{t('automations.steps.report.format.txt')}</option>
           </Select>
           <Checkbox
             checked={params.includeSteps !== false}
             onChange={(event) => setParams({ ...params, includeSteps: event.target.checked })}
           />
-          <span className="ml-2 text-sm">Adım ayrıntılarını ekle</span>
+          <span className="ml-2 text-sm">{t('automations.steps.report.includeSteps')}</span>
         </>
       )
       break
@@ -437,22 +465,26 @@ export function StepForm({ step, onChange }: Props): React.JSX.Element {
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Adım kimliği</label>
+          <label className="text-xs text-muted-foreground">
+            {t('automations.steps.common.id.label')}
+          </label>
           <Input
             value={step.id}
             onChange={(event) => onChange({ ...step, id: event.target.value })}
           />
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Hata davranışı</label>
+          <label className="text-xs text-muted-foreground">
+            {t('automations.steps.common.onError.label')}
+          </label>
           <Select
             value={step.onError ?? 'stop'}
             onChange={(event) =>
               onChange({ ...step, onError: event.target.value as 'stop' | 'skip' })
             }
           >
-            <option value="stop">Durdur</option>
-            <option value="skip">Atla</option>
+            <option value="stop">{t('automations.step.onError.stop')}</option>
+            <option value="skip">{t('automations.step.onError.skip')}</option>
           </Select>
         </div>
       </div>

@@ -1,5 +1,6 @@
 export const IPC = {
   appGetVersion: 'app:getVersion',
+  appGetInitialLanguageSync: 'app:get-initial-language',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   settingsLanguageChanged: 'settings:language-changed',

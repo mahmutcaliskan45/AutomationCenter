@@ -4,6 +4,7 @@ import { IPC } from '../../shared/ipc'
 import { settingKeySchema, settingValueSchemas } from '../../shared/schemas/settings'
 import type { SettingsSetResult } from '../../shared/types/api'
 import { getDb } from '../db/client'
+import { setCurrentLanguage } from '../infra/currentLanguage'
 import { logger, type LogLevel } from '../infra/logger'
 import { createSettingsRepo } from '../repositories/settingsRepo'
 
@@ -60,6 +61,9 @@ function registerSettingsSet(): void {
     // language kaydedildiyse renderer'a haber ver; tüm pencereler anında güncellenir.
     // Yayın başarısız olsa bile ayar DB'ye yazılmıştır, kayıt başarılı sayılır.
     if (parsedKey.data === 'language') {
+      // Main'deki güncel dili güncelle: renderer reload olduğunda preload senkron
+      // kanaldan eski değil yeni dili okur (reload flash önlenir).
+      setCurrentLanguage(parsedValue.data as 'tr' | 'en')
       try {
         event?.sender?.send(IPC.settingsLanguageChanged, { language: parsedValue.data })
         logger.info('[settings:set] Dil değişikliği yayınlandı:', parsedValue.data)

@@ -10,6 +10,7 @@ import {
   AUTOMATION_TEMPLATES,
   cloneTemplateDefinition
 } from '../../../../shared/automationTemplates'
+import type { I18nKey } from '../../../../shared/i18n'
 import { Button } from '@renderer/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/ui/card'
 import { Badge } from '@renderer/components/ui/badge'
@@ -20,20 +21,53 @@ import {
   DialogHeader,
   DialogTitle
 } from '@renderer/components/ui/dialog'
+import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation'
 import { AutomationEditor } from './AutomationEditor'
 
-const NEW_DEFINITION: AutomationDefinition = {
-  name: 'Yeni otomasyon',
-  description: '',
-  variables: { sourceDir: '', targetDir: '' },
-  steps: [{ id: 'scan-1', type: 'scanFolder', params: { dir: '${sourceDir}', recursive: false } }]
+/** Şablon kartlarının görünen metinleri; DB/şablon tanımı TR kalsa da UI aktif dille gösterilir. */
+const TEMPLATE_KEYS: Record<
+  string,
+  { name: I18nKey; description: I18nKey; category: I18nKey }
+> = {
+  'downloads-organize': {
+    name: 'templates.downloadsOrganize.name',
+    description: 'templates.downloadsOrganize.description',
+    category: 'templates.categories.files'
+  },
+  'merge-pdfs': {
+    name: 'templates.mergePdfs.name',
+    description: 'templates.mergePdfs.description',
+    category: 'templates.categories.pdf'
+  },
+  'daily-backup': {
+    name: 'templates.dailyBackup.name',
+    description: 'templates.dailyBackup.description',
+    category: 'templates.categories.files'
+  },
+  'project-ready': {
+    name: 'templates.projectReady.name',
+    description: 'templates.projectReady.description',
+    category: 'templates.categories.work'
+  }
+}
+
+function createNewDefinition(t: TranslateFn): AutomationDefinition {
+  return {
+    name: t('automations.new.name'),
+    description: '',
+    variables: { sourceDir: '', targetDir: '' },
+    steps: [{ id: 'scan-1', type: 'scanFolder', params: { dir: '${sourceDir}', recursive: false } }]
+  }
 }
 
 export function AutomationsPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [automations, setAutomations] = useState<AutomationDefinition[]>([])
   const [selectedId, setSelectedId] = useState<string>()
-  const [definition, setDefinition] = useState<AutomationDefinition>(NEW_DEFINITION)
-  const [baseline, setBaseline] = useState<AutomationDefinition>(NEW_DEFINITION)
+  const [definition, setDefinition] = useState<AutomationDefinition>(() =>
+    createNewDefinition(t)
+  )
+  const [baseline, setBaseline] = useState<AutomationDefinition>(() => createNewDefinition(t))
   const [preview, setPreview] = useState<AutomationDryRunResult | null>(null)
   const [result, setResult] = useState<RunResult | null>(null)
   const [events, setEvents] = useState<AutomationRunEvent[]>([])
@@ -107,7 +141,7 @@ export function AutomationsPage(): React.JSX.Element {
     setError(undefined)
   }
   function createNew(): void {
-    const copy = clone(NEW_DEFINITION)
+    const copy = clone(createNewDefinition(t))
     setSelectedId(undefined)
     setDefinition(copy)
     setBaseline(clone(copy))
@@ -118,8 +152,15 @@ export function AutomationsPage(): React.JSX.Element {
     setError(undefined)
   }
   function fromTemplate(index: number): void {
-    const cloned = cloneTemplateDefinition(AUTOMATION_TEMPLATES[index], crypto.randomUUID())
+    const template = AUTOMATION_TEMPLATES[index]
+    const keys = TEMPLATE_KEYS[template.key]
+    const cloned = cloneTemplateDefinition(template, crypto.randomUUID())
     cloned.id = undefined
+    if (keys) {
+      // Kopyanın adı/açıklaması o anki dilin gösterimiyle kaydedilir (kabul edilen davranış).
+      cloned.name = t(keys.name)
+      cloned.description = t(keys.description)
+    }
     load(cloned)
   }
   const dirty = JSON.stringify(definition) !== JSON.stringify(baseline)
@@ -135,7 +176,7 @@ export function AutomationsPage(): React.JSX.Element {
       load(response.data)
       await refresh()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Kaydetme başarısız')
+      setError(caught instanceof Error ? caught.message : t('automations.page.error.save'))
     } finally {
       setBusy(false)
     }
@@ -150,7 +191,7 @@ export function AutomationsPage(): React.JSX.Element {
       if (!response.ok) throw new Error(response.error)
       setPreview(response.data)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Ön izleme başarısız')
+      setError(caught instanceof Error ? caught.message : t('automations.page.error.preview'))
     } finally {
       setBusy(false)
     }
@@ -168,7 +209,7 @@ export function AutomationsPage(): React.JSX.Element {
       setResult(response.data)
       setActiveRunId(undefined)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Çalıştırma başarısız')
+      setError(caught instanceof Error ? caught.message : t('automations.page.error.run'))
     } finally {
       setBusy(false)
     }
@@ -201,22 +242,24 @@ export function AutomationsPage(): React.JSX.Element {
     <div className="space-y-4 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Otomasyonlar</h1>
-          <p className="text-sm text-muted-foreground">Görsel adım editörü ve hazır şablonlar</p>
+          <h1 className="text-2xl font-semibold">{t('automations.page.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('automations.page.subtitle')}</p>
         </div>
         <Button variant="outline" onClick={createNew}>
-          <Plus /> Yeni
+          <Plus /> {t('automations.page.new')}
         </Button>
       </div>
       <div className="grid gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Kayıtlı otomasyonlar</CardTitle>
+              <CardTitle className="text-base">{t('automations.page.saved.title')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {automations.length === 0 && (
-                <p className="text-sm text-muted-foreground">Henüz kayıt yok.</p>
+                <p className="text-sm text-muted-foreground">
+                  {t('automations.page.saved.empty')}
+                </p>
               )}
               {automations.map((automation) => (
                 <Button
@@ -227,7 +270,9 @@ export function AutomationsPage(): React.JSX.Element {
                   onClick={() => load(automation)}
                 >
                   <span className="truncate">{automation.name}</span>
-                  {selectedId === automation.id && <Badge variant="outline">Seçili</Badge>}
+                  {selectedId === automation.id && (
+                    <Badge variant="outline">{t('automations.page.saved.selected')}</Badge>
+                  )}
                 </Button>
               ))}
             </CardContent>
@@ -239,28 +284,34 @@ export function AutomationsPage(): React.JSX.Element {
               className="w-full"
               onClick={() => setDeleteOpen(true)}
             >
-              <Trash2 /> Otomasyonu sil
+              <Trash2 /> {t('automations.page.delete')}
             </Button>
           )}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Hazır şablonlar</CardTitle>
+              <CardTitle className="text-base">{t('automations.page.templates.title')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {AUTOMATION_TEMPLATES.map((template, index) => (
-                <Button
-                  key={template.key}
-                  type="button"
-                  variant="ghost"
-                  className="h-auto w-full flex-col items-start py-2 text-left"
-                  onClick={() => fromTemplate(index)}
-                >
-                  <span className="font-medium">{template.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {template.category} · {template.description}
-                  </span>
-                </Button>
-              ))}
+              {AUTOMATION_TEMPLATES.map((template, index) => {
+                const keys = TEMPLATE_KEYS[template.key]
+                return (
+                  <Button
+                    key={template.key}
+                    type="button"
+                    variant="ghost"
+                    className="h-auto w-full flex-col items-start py-2 text-left"
+                    onClick={() => fromTemplate(index)}
+                  >
+                    <span className="font-medium">
+                      {keys ? t(keys.name) : template.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {keys ? t(keys.category) : template.category} ·{' '}
+                      {keys ? t(keys.description) : template.description}
+                    </span>
+                  </Button>
+                )
+              })}
             </CardContent>
           </Card>
         </div>
@@ -286,12 +337,15 @@ export function AutomationsPage(): React.JSX.Element {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">
-                  Ön izleme — dosya sistemi değiştirilmedi
+                  {t('automations.page.preview.title')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p>
-                  Planlanan: {preview.planned.length} · Atlanan: {preview.skipped.length}
+                  {t('automations.page.preview.counts', {
+                    planned: preview.planned.length,
+                    skipped: preview.skipped.length
+                  })}
                 </p>
                 {preview.planned.map((item, index) => (
                   <p key={index}>
@@ -306,7 +360,7 @@ export function AutomationsPage(): React.JSX.Element {
                 ))}
                 {preview.warnings.map((warning, index) => (
                   <p key={index} className="text-amber-400">
-                    Uyarı: {warning}
+                    {t('automations.page.preview.warning', { warning })}
                   </p>
                 ))}
               </CardContent>
@@ -315,16 +369,24 @@ export function AutomationsPage(): React.JSX.Element {
           {(events.length > 0 || result) && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Çalıştırma günlüğü</CardTitle>
+                <CardTitle className="text-base">{t('automations.page.log.title')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex flex-wrap gap-2">
                   {result && (
                     <>
                       <Badge>{result.status}</Badge>
-                      <Badge variant="outline">Başarılı {result.summary.succeeded}</Badge>
-                      <Badge variant="outline">Başarısız {result.summary.failed}</Badge>
-                      <Badge variant="outline">Atlanan {result.summary.skipped}</Badge>
+                      <Badge variant="outline">
+                        {t('automations.page.log.succeeded', {
+                          count: result.summary.succeeded
+                        })}
+                      </Badge>
+                      <Badge variant="outline">
+                        {t('automations.page.log.failed', { count: result.summary.failed })}
+                      </Badge>
+                      <Badge variant="outline">
+                        {t('automations.page.log.skipped', { count: result.summary.skipped })}
+                      </Badge>
                     </>
                   )}
                   {activeRunId && (
@@ -334,7 +396,7 @@ export function AutomationsPage(): React.JSX.Element {
                       size="sm"
                       onClick={() => void cancel()}
                     >
-                      <Square /> İptal
+                      <Square /> {t('automations.page.cancel')}
                     </Button>
                   )}
                 </div>
@@ -352,19 +414,19 @@ export function AutomationsPage(): React.JSX.Element {
       </div>
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogHeader>
-          <DialogTitle>Otomasyonu sil?</DialogTitle>
+          <DialogTitle>{t('automations.page.deleteDialog.title')}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <p className="text-sm text-muted-foreground">
-            {definition.name} kaydı kalıcı olarak silinecek.
+            {t('automations.page.deleteDialog.description', { name: definition.name })}
           </p>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => setDeleteOpen(false)}>
-            Vazgeç
+            {t('automations.page.deleteDialog.cancel')}
           </Button>
           <Button variant="destructive" onClick={() => void deleteAutomation()}>
-            Sil
+            {t('automations.page.deleteDialog.confirm')}
           </Button>
         </DialogFooter>
       </Dialog>
@@ -385,16 +447,20 @@ export function AutomationsPage(): React.JSX.Element {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{askEvent.title ?? 'Onay gerekiyor'}</DialogTitle>
+            <DialogTitle>
+              {askEvent.title ?? t('automations.askUser.defaultTitle')}
+            </DialogTitle>
           </DialogHeader>
           <DialogBody>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{askEvent.message}</p>
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => void answerAsk(false)}>
-              {askEvent.cancelText ?? 'İptal'}
+              {askEvent.cancelText ?? t('automations.askUser.defaultCancel')}
             </Button>
-            <Button onClick={() => void answerAsk(true)}>{askEvent.confirmText ?? 'Onayla'}</Button>
+            <Button onClick={() => void answerAsk(true)}>
+              {askEvent.confirmText ?? t('automations.askUser.defaultConfirm')}
+            </Button>
           </DialogFooter>
         </Dialog>
       )}

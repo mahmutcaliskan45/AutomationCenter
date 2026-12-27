@@ -5,6 +5,7 @@ import { automationDefinitionSchema } from '../../../../shared/schemas/automatio
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/ui/card'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { StepList } from './StepList'
 import { AddStepDialog } from './AddStepDialog'
 import {
@@ -41,6 +42,7 @@ export function AutomationEditor({
   dirty,
   stepStatuses
 }: Props): React.JSX.Element {
+  const { t } = useTranslation()
   const [addOpen, setAddOpen] = useState(false)
   const [editIndex, setEditIndex] = useState<number>()
   const [deleteIndex, setDeleteIndex] = useState<number>()
@@ -77,24 +79,28 @@ export function AutomationEditor({
           role="status"
           className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-300"
         >
-          Kaydedilmemiş değişiklik var
+          {t('automations.editor.dirty')}
         </div>
       )}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Otomasyon ayrıntıları</CardTitle>
+          <CardTitle className="text-base">{t('automations.editor.details.title')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Ad</label>
+              <label className="text-xs text-muted-foreground">
+                {t('automations.editor.name.label')}
+              </label>
               <Input
                 value={value.name}
                 onChange={(event) => updateDefinition({ name: event.target.value })}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Açıklama</label>
+              <label className="text-xs text-muted-foreground">
+                {t('automations.editor.description.label')}
+              </label>
               <Input
                 value={value.description ?? ''}
                 onChange={(event) => updateDefinition({ description: event.target.value })}
@@ -103,7 +109,9 @@ export function AutomationEditor({
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Değişkenler</span>
+              <span className="text-sm font-medium">
+                {t('automations.editor.variables.title')}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -112,7 +120,7 @@ export function AutomationEditor({
                   setVariables([...variableRows, [`variable${variableRows.length + 1}`, '']])
                 }
               >
-                <Plus /> Değişken
+                <Plus /> {t('automations.editor.variables.add')}
               </Button>
             </div>
             {variableRows.map(([key, variableValue], index) => (
@@ -126,7 +134,7 @@ export function AutomationEditor({
                       )
                     )
                   }
-                  placeholder="Anahtar"
+                  placeholder={t('automations.editor.variables.keyPlaceholder')}
                 />
                 <Input
                   value={variableValue}
@@ -137,7 +145,7 @@ export function AutomationEditor({
                       )
                     )
                   }
-                  placeholder="Değer"
+                  placeholder={t('automations.editor.variables.valuePlaceholder')}
                 />
                 <Button
                   type="button"
@@ -146,15 +154,14 @@ export function AutomationEditor({
                   onClick={() =>
                     setVariables(variableRows.filter((_, rowIndex) => rowIndex !== index))
                   }
-                  aria-label="Değişkeni sil"
+                  aria-label={t('automations.editor.variables.removeAria')}
                 >
                   <Trash2 />
                 </Button>
               </div>
             ))}
             <p className="text-xs text-muted-foreground">
-              Kullanılabilir ipuçları: ${'{sourceDir}'}, ${'{targetDir}'}, ${'{date}'}, ${'{runId}'}
-              , ${'{fileName}'}
+              {t('automations.editor.variables.hints')}
             </p>
           </div>
           {!validation.success && (
@@ -166,7 +173,7 @@ export function AutomationEditor({
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={onSave} disabled={!dirty || busy}>
-              Kaydet
+              {t('automations.editor.save')}
             </Button>
             <Button
               type="button"
@@ -174,18 +181,18 @@ export function AutomationEditor({
               onClick={onPreview}
               disabled={busy || !validation.success}
             >
-              Ön İzle
+              {t('automations.editor.preview')}
             </Button>
             <Button
               type="button"
               onClick={onRun}
               disabled={busy || Boolean(activeRunId) || !validation.success}
             >
-              Çalıştır
+              {t('automations.editor.run')}
             </Button>
             {activeRunId && (
               <Button type="button" variant="destructive" onClick={onCancel}>
-                İptal
+                {t('automations.editor.cancel')}
               </Button>
             )}
           </div>
@@ -212,7 +219,7 @@ export function AutomationEditor({
         className="max-w-3xl"
       >
         <DialogHeader onClose={() => setEditIndex(undefined)}>
-          <DialogTitle>Adımı düzenle</DialogTitle>
+          <DialogTitle>{t('automations.editor.editStepTitle')}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           {editIndex !== undefined && value.steps[editIndex] && (
@@ -230,22 +237,22 @@ export function AutomationEditor({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Adımı sil?</DialogTitle>
+          <DialogTitle>{t('automations.editor.deleteStep.title')}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <p className="text-sm text-muted-foreground">
-            Bu adım otomasyon tanımından kaldırılacak.
+            {t('automations.editor.deleteStep.description')}
           </p>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => setDeleteIndex(undefined)}>
-            Vazgeç
+            {t('automations.editor.deleteStep.cancel')}
           </Button>
           <Button
             variant="destructive"
             onClick={() => deleteIndex !== undefined && deleteStep(deleteIndex)}
           >
-            Sil
+            {t('automations.editor.deleteStep.confirm')}
           </Button>
         </DialogFooter>
       </Dialog>

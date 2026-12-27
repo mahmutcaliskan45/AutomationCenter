@@ -1,5 +1,6 @@
 import type { AutomationStep } from '../../../../shared/schemas/automation'
 import { Button } from '@renderer/components/ui/button'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { StepCard } from './StepCard'
 
 interface Props {
@@ -19,16 +20,17 @@ export function StepList({
   onMove,
   onAdd
 }: Props): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Adımlar</h2>
+        <h2 className="text-base font-semibold">{t('automations.stepsList.title')}</h2>
         <Button type="button" variant="outline" onClick={onAdd}>
-          Adım ekle
+          {t('automations.stepsList.add')}
         </Button>
       </div>
       {steps.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Henüz adım yok.</p>
+        <p className="text-sm text-muted-foreground">{t('automations.stepsList.empty')}</p>
       ) : (
         steps.map((step, index) => (
           <StepCard

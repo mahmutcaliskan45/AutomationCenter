@@ -3,6 +3,7 @@ import type { AutomationStep } from '../../../../shared/schemas/automation'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/ui/card'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { STEP_META, getStepSummary } from './stepMeta'
 
 interface Props {
@@ -24,6 +25,7 @@ export function StepCard({
   onDelete,
   onMove
 }: Props): React.JSX.Element {
+  const { t } = useTranslation()
   const meta = STEP_META[step.type]
   const Icon = meta.icon
   return (
@@ -35,7 +37,7 @@ export function StepCard({
               {index + 1}
             </span>
             <Icon className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="truncate text-sm">{meta.label}</CardTitle>
+            <CardTitle className="truncate text-sm">{t(meta.labelKey)}</CardTitle>
           </div>
           <div className="flex items-center gap-1">
             {status && (
@@ -51,15 +53,21 @@ export function StepCard({
                 {status}
               </Badge>
             )}
-            {Boolean(step.condition) && <Badge variant="outline">Koşullu</Badge>}
-            <Badge variant="outline">{step.onError === 'skip' ? 'Atla' : 'Durdur'}</Badge>
+            {Boolean(step.condition) && (
+              <Badge variant="outline">{t('automations.stepCard.conditional')}</Badge>
+            )}
+            <Badge variant="outline">
+              {step.onError === 'skip'
+                ? t('automations.step.onError.skip')
+                : t('automations.step.onError.stop')}
+            </Badge>
             <Button
               type="button"
               size="icon"
               variant="ghost"
               onClick={() => onMove(-1)}
               disabled={index === 0}
-              aria-label="Yukarı"
+              aria-label={t('automations.step.moveUp')}
             >
               <ArrowUp />
             </Button>
@@ -69,7 +77,7 @@ export function StepCard({
               variant="ghost"
               onClick={() => onMove(1)}
               disabled={index === total - 1}
-              aria-label="Aşağı"
+              aria-label={t('automations.step.moveDown')}
             >
               <ArrowDown />
             </Button>
@@ -78,7 +86,7 @@ export function StepCard({
               size="icon"
               variant="ghost"
               onClick={onEdit}
-              aria-label="Adımı düzenle"
+              aria-label={t('automations.step.edit')}
             >
               <Pencil />
             </Button>
@@ -87,7 +95,7 @@ export function StepCard({
               size="icon"
               variant="ghost"
               onClick={onDelete}
-              aria-label="Adımı sil"
+              aria-label={t('automations.step.delete')}
             >
               <Trash2 />
             </Button>
@@ -95,7 +103,7 @@ export function StepCard({
         </div>
       </CardHeader>
       <CardContent className="pb-4 text-sm text-muted-foreground">
-        <p className="truncate">{getStepSummary(step)}</p>
+        <p className="truncate">{getStepSummary(step, t)}</p>
       </CardContent>
     </Card>
   )
