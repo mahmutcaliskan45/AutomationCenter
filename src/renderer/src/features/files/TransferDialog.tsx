@@ -14,6 +14,7 @@ import {
 } from '@renderer/components/ui/dialog'
 import { Input } from '@renderer/components/ui/input'
 import { Select } from '@renderer/components/ui/select'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type {
   DryRunResult,
   FileEntry,
@@ -38,6 +39,7 @@ export function TransferDialog({
   onOpenChange,
   onCompleted
 }: TransferDialogProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [targetDir, setTargetDir] = useState('')
   const [overwrite, setOverwrite] = useState<OverwritePolicy>('ask')
   const [createTargetIfMissing, setCreateTargetIfMissing] = useState(false)
@@ -47,8 +49,9 @@ export function TransferDialog({
   const [busy, setBusy] = useState<BusyKind>(null)
 
   const sourcePaths = sources.map((source) => source.path)
-  const title = mode === 'move' ? 'Dosyaları Taşı' : 'Dosyaları Kopyala'
-  const confirmLabel = mode === 'move' ? 'Onayla ve Taşı' : 'Onayla ve Kopyala'
+  const title = mode === 'move' ? t('files.transfer.title.move') : t('files.transfer.title.copy')
+  const confirmLabel =
+    mode === 'move' ? t('files.transfer.confirm.move') : t('files.transfer.confirm.copy')
   const hasPlanned = preview !== null && preview.planned.length > 0
 
   function invalidatePreview(): void {
@@ -75,7 +78,7 @@ export function TransferDialog({
         setPreview(null)
       }
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -84,7 +87,7 @@ export function TransferDialog({
   async function handlePreview(): Promise<void> {
     const dir = targetDir.trim()
     if (!dir) {
-      setError('Hedef klasör yolu girin veya Gözat ile seçin')
+      setError(t('files.transfer.error.targetRequired'))
       return
     }
     setBusy('preview')
@@ -116,7 +119,7 @@ export function TransferDialog({
       }
     } catch (err) {
       setPreview(null)
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -143,7 +146,7 @@ export function TransferDialog({
       onCompleted(result.data)
       onOpenChange(false)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -154,7 +157,7 @@ export function TransferDialog({
       <DialogHeader onClose={() => handleOpenChange(false)} closeDisabled={busy === 'execute'}>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          {sources.length} öğe seçildi. Önce ön izleyin, sonra onaylayın.
+          {t('files.transfer.description', { count: sources.length })}
         </DialogDescription>
       </DialogHeader>
 
@@ -162,20 +165,20 @@ export function TransferDialog({
         {error && (
           <Alert variant="destructive" data-testid="transfer-error">
             <CircleAlert aria-hidden="true" />
-            <AlertTitle>İşlem yapılamadı</AlertTitle>
+            <AlertTitle>{t('files.dialog.errorTitle')}</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="transfer-target" className="text-xs font-medium text-muted-foreground">
-            Hedef klasör
+            {t('files.transfer.target.label')}
           </label>
           <div className="flex gap-2">
             <Input
               id="transfer-target"
               data-testid="transfer-target-input"
-              placeholder={'C:\\Users\\...\\Hedef'}
+              placeholder={t('files.transfer.target.placeholder')}
               value={targetDir}
               onChange={(event) => {
                 setTargetDir(event.target.value)
@@ -195,7 +198,7 @@ export function TransferDialog({
               ) : (
                 <FolderOpen aria-hidden="true" />
               )}
-              Gözat
+              {t('files.transfer.browse')}
             </Button>
           </div>
         </div>
@@ -206,7 +209,7 @@ export function TransferDialog({
               htmlFor="transfer-overwrite"
               className="text-xs font-medium text-muted-foreground"
             >
-              Çakışma politikası
+              {t('files.transfer.conflict.label')}
             </label>
             <Select
               id="transfer-overwrite"
@@ -218,10 +221,10 @@ export function TransferDialog({
               }}
               disabled={busy !== null}
             >
-              <option value="ask">Karar verilmedi (atla)</option>
-              <option value="skip">Çakışanları atla</option>
-              <option value="rename">Yeni ad ver</option>
-              <option value="overwrite">Üzerine yaz</option>
+              <option value="ask">{t('files.transfer.conflict.ask')}</option>
+              <option value="skip">{t('files.transfer.conflict.skip')}</option>
+              <option value="rename">{t('files.transfer.conflict.rename')}</option>
+              <option value="overwrite">{t('files.transfer.conflict.overwrite')}</option>
             </Select>
           </div>
 
@@ -236,7 +239,7 @@ export function TransferDialog({
                 }}
                 disabled={busy !== null}
               />
-              Hedef klasör yoksa oluştur
+              {t('files.transfer.createTarget')}
             </label>
             {mode === 'copy' ? (
               <label className="flex w-fit cursor-pointer items-center gap-2">
@@ -246,10 +249,12 @@ export function TransferDialog({
                   onChange={(event) => setPreserveTimestamps(event.target.checked)}
                   disabled={busy !== null}
                 />
-                Değiştirme tarihini koru
+                {t('files.transfer.preserveTimestamps')}
               </label>
             ) : (
-              <span className="text-muted-foreground">Taşımada tarihler her zaman korunur.</span>
+              <span className="text-muted-foreground">
+                {t('files.transfer.moveKeepsTimestamps')}
+              </span>
             )}
           </div>
         </div>
@@ -260,7 +265,7 @@ export function TransferDialog({
             data-testid="transfer-preview-busy"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Ön izleme hazırlanıyor...
+            {t('files.dialog.preparingPreview')}
           </div>
         )}
         {busy === 'execute' && (
@@ -269,7 +274,7 @@ export function TransferDialog({
             data-testid="transfer-busy"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            İşleniyor...
+            {t('files.dialog.working')}
           </div>
         )}
 
@@ -284,7 +289,7 @@ export function TransferDialog({
           disabled={busy !== null || targetDir.trim().length === 0}
         >
           {busy === 'preview' && <Loader2 className="animate-spin" aria-hidden="true" />}
-          Ön İzle
+          {t('files.dialog.preview')}
         </Button>
         <Button
           data-testid="transfer-confirm-button"
@@ -298,7 +303,7 @@ export function TransferDialog({
           ) : (
             <Copy aria-hidden="true" />
           )}
-          {busy === 'execute' ? 'İşleniyor...' : confirmLabel}
+          {busy === 'execute' ? t('files.dialog.working') : confirmLabel}
         </Button>
       </DialogFooter>
     </Dialog>

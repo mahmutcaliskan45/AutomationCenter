@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle
 } from '@renderer/components/ui/card'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type { FolderAnalysis } from '../../../../shared/types/api'
 import { formatBytes } from './fileFormat'
 
@@ -25,6 +26,7 @@ function Stat({ label, value }: { label: string; value: string | number }): Reac
 }
 
 export function AnalysisCard({ analysis }: AnalysisCardProps): React.JSX.Element {
+  const { t } = useTranslation()
   const extensions = Object.entries(analysis.byExtension)
     .sort((a, b) => b[1].size - a[1].size)
     .slice(0, 8)
@@ -34,17 +36,15 @@ export function AnalysisCard({ analysis }: AnalysisCardProps): React.JSX.Element
       <CardHeader className="p-4 pb-2">
         <CardTitle className="flex items-center gap-2 text-sm">
           <HardDrive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          Klasör Analizi
+          {t('files.analysis.title')}
         </CardTitle>
-        <CardDescription className="text-xs">
-          Alt klasörler dahil; kök klasör sayıma dahil değildir.
-        </CardDescription>
+        <CardDescription className="text-xs">{t('files.analysis.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-4 pt-2">
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Boyut" value={formatBytes(analysis.totalSize)} />
-          <Stat label="Dosya" value={analysis.fileCount} />
-          <Stat label="Klasör" value={analysis.dirCount} />
+          <Stat label={t('files.analysis.size')} value={formatBytes(analysis.totalSize)} />
+          <Stat label={t('files.analysis.files')} value={analysis.fileCount} />
+          <Stat label={t('files.analysis.folders')} value={analysis.dirCount} />
         </div>
 
         {extensions.length > 0 ? (
@@ -54,15 +54,20 @@ export function AnalysisCard({ analysis }: AnalysisCardProps): React.JSX.Element
                 key={ext || 'uzantisiz'}
                 className="flex items-center justify-between gap-2 text-xs"
               >
-                <Badge variant="outline">{ext ? ext.toUpperCase() : 'UZANTISIZ'}</Badge>
+                <Badge variant="outline">
+                  {ext ? ext.toUpperCase() : t('files.analysis.noExtension')}
+                </Badge>
                 <span className="text-muted-foreground tabular-nums">
-                  {summary.count} dosya · {formatBytes(summary.size)}
+                  {t('files.analysis.fileSummary', {
+                    count: summary.count,
+                    size: formatBytes(summary.size)
+                  })}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-muted-foreground">Dosya bulunamadı.</p>
+          <p className="text-xs text-muted-foreground">{t('files.analysis.empty')}</p>
         )}
       </CardContent>
     </Card>

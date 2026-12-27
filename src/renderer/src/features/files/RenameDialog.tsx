@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '@renderer/components/ui/dialog'
 import { Input } from '@renderer/components/ui/input'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type {
   DryRunResult,
   FileEntry,
@@ -34,7 +35,8 @@ export function RenameDialog({
   onOpenChange,
   onCompleted
 }: RenameDialogProps): React.JSX.Element {
-  const [pattern, setPattern] = useState('dosya_{n}')
+  const { t } = useTranslation()
+  const [pattern, setPattern] = useState(() => t('files.rename.pattern.default'))
   const [counterStart, setCounterStart] = useState('1')
   const [counterPadding, setCounterPadding] = useState('3')
   const [preview, setPreview] = useState<DryRunResult | null>(null)
@@ -52,7 +54,7 @@ export function RenameDialog({
   function readPattern(): RenamePattern | null {
     const trimmed = pattern.trim()
     if (!trimmed) {
-      setError('Desen boş olamaz')
+      setError(t('files.rename.error.patternRequired'))
       return null
     }
 
@@ -61,7 +63,7 @@ export function RenameDialog({
     if (startRaw) {
       const parsed = Number(startRaw)
       if (!Number.isInteger(parsed) || parsed < 0) {
-        setError('Başlangıç sayısı 0 veya pozitif tam sayı olmalı')
+        setError(t('files.rename.error.startInvalid'))
         return null
       }
       start = parsed
@@ -72,7 +74,7 @@ export function RenameDialog({
     if (paddingRaw) {
       const parsed = Number(paddingRaw)
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > 10) {
-        setError('Dolgu 1 ile 10 arasında tam sayı olmalı')
+        setError(t('files.rename.error.paddingInvalid'))
         return null
       }
       padding = parsed
@@ -96,7 +98,7 @@ export function RenameDialog({
       setPreview(result.data)
     } catch (err) {
       setPreview(null)
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -117,7 +119,7 @@ export function RenameDialog({
       onCompleted(result.data)
       onOpenChange(false)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -138,10 +140,9 @@ export function RenameDialog({
         }}
         closeDisabled={busy === 'execute'}
       >
-        <DialogTitle>Yeniden Adlandır</DialogTitle>
+        <DialogTitle>{t('files.actions.rename')}</DialogTitle>
         <DialogDescription>
-          {sources.length} öğe seçildi. Sıra numarası kaynak sırasına göre verilir; dosya uzantısı
-          korunur.
+          {t('files.rename.description', { count: sources.length })}
         </DialogDescription>
       </DialogHeader>
 
@@ -149,19 +150,19 @@ export function RenameDialog({
         {error && (
           <Alert variant="destructive" data-testid="rename-error">
             <CircleAlert aria-hidden="true" />
-            <AlertTitle>İşlem yapılamadı</AlertTitle>
+            <AlertTitle>{t('files.dialog.errorTitle')}</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="rename-pattern" className="text-xs font-medium text-muted-foreground">
-            Ad deseni
+            {t('files.rename.pattern.label')}
           </label>
           <Input
             id="rename-pattern"
             data-testid="rename-pattern-input"
-            placeholder="dosya_{n}"
+            placeholder={t('files.rename.pattern.default')}
             value={pattern}
             onChange={(event) => {
               setPattern(event.target.value)
@@ -171,15 +172,16 @@ export function RenameDialog({
             className="font-mono text-xs"
           />
           <p className="text-xs text-muted-foreground">
-            <code className="rounded bg-muted px-1 py-0.5">{'{n}'}</code> yer tutucusu sıra
-            numarasıyla değiştirilir. Örnek: dosya_{'{n}'} → dosya_001.pdf
+            <code className="rounded bg-muted px-1 py-0.5">{'{n}'}</code>{' '}
+            {t('files.rename.pattern.help')}{' '}
+            {t('files.rename.pattern.example', { token: '{n}' })}
           </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="rename-start" className="text-xs font-medium text-muted-foreground">
-              Başlangıç sayısı
+              {t('files.rename.start.label')}
             </label>
             <Input
               id="rename-start"
@@ -197,7 +199,7 @@ export function RenameDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="rename-padding" className="text-xs font-medium text-muted-foreground">
-              Sayaç dolgusu (basamak)
+              {t('files.rename.padding.label')}
             </label>
             <Input
               id="rename-padding"
@@ -219,7 +221,7 @@ export function RenameDialog({
         {busy === 'preview' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Ön izleme hazırlanıyor...
+            {t('files.dialog.preparingPreview')}
           </div>
         )}
         {busy === 'execute' && (
@@ -228,7 +230,7 @@ export function RenameDialog({
             data-testid="rename-busy"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            İşleniyor...
+            {t('files.dialog.working')}
           </div>
         )}
 
@@ -243,7 +245,7 @@ export function RenameDialog({
           disabled={busy !== null || sources.length === 0}
         >
           {busy === 'preview' && <Loader2 className="animate-spin" aria-hidden="true" />}
-          Ön İzle
+          {t('files.dialog.preview')}
         </Button>
         <Button
           data-testid="rename-confirm-button"
@@ -255,7 +257,7 @@ export function RenameDialog({
           ) : (
             <PencilLine aria-hidden="true" />
           )}
-          {busy === 'execute' ? 'İşleniyor...' : 'Onayla ve Adlandır'}
+          {busy === 'execute' ? t('files.dialog.working') : t('files.rename.confirm')}
         </Button>
       </DialogFooter>
     </Dialog>

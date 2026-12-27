@@ -1,4 +1,7 @@
+import type { I18nKey, TranslationParams } from '../../../../shared/i18n'
 import type { FileFilter } from '../../../../shared/types/api'
+
+type Translate = (key: I18nKey, params?: TranslationParams) => string
 
 export interface FilterFormValues {
   extensions: string
@@ -74,19 +77,19 @@ export function buildFileFilter(values: FilterFormValues): FileFilter | undefine
 }
 
 /** Formu tarama öncesi doğrular; hata mesajı veya null döndürür. */
-export function validateFilterForm(values: FilterFormValues): string | null {
+export function validateFilterForm(values: FilterFormValues, t: Translate): string | null {
   if (isInvalidNonNegative(values.minSizeMb) || isInvalidNonNegative(values.maxSizeMb)) {
-    return 'Boyut değerleri 0 veya pozitif sayı olmalı'
+    return t('files.filterBar.error.sizeInvalid')
   }
   const minMb = parseNonNegative(values.minSizeMb)
   const maxMb = parseNonNegative(values.maxSizeMb)
   if (minMb !== undefined && maxMb !== undefined && minMb > maxMb) {
-    return 'Minimum boyut maksimum boyuttan büyük olamaz'
+    return t('files.filterBar.error.sizeOrder')
   }
   const after = parseDayStart(values.modifiedAfter)
   const before = parseDayEnd(values.modifiedBefore)
   if (after !== undefined && before !== undefined && after > before) {
-    return 'Başlangıç tarihi bitiş tarihinden sonra olamaz'
+    return t('files.filterBar.error.dateOrder')
   }
   return null
 }
@@ -115,10 +118,10 @@ export function formatDate(ms: number): string {
   return dateFormatter.format(new Date(ms))
 }
 
-export function formatDuration(ms: number): string {
+export function formatDuration(ms: number, t: Translate): string {
   if (!Number.isFinite(ms) || ms < 0) return '—'
   if (ms < 1000) return `${Math.round(ms)} ms`
-  return `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn`
+  return `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} ${t('files.format.seconds')}`
 }
 
 /** Renderer'da node:path kullanmadan dosya adını ayıklar. */
@@ -128,9 +131,9 @@ export function baseName(targetPath: string): string {
 }
 
 export function extLabel(ext: string): string {
-  return ext ? ext.toUpperCase() : 'DOSYA'
+  return ext.toUpperCase()
 }
 
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : 'Bilinmeyen hata'
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
 }

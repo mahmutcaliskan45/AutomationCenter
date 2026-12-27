@@ -10,6 +10,7 @@ import {
   CardTitle
 } from '@renderer/components/ui/card'
 import { Input } from '@renderer/components/ui/input'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type { FilterFormValues } from './fileFormat'
 
 interface FileFilterBarProps {
@@ -44,6 +45,8 @@ export function FileFilterBar({
   onClear,
   disabled = false
 }: FileFilterBarProps): React.JSX.Element {
+  const { t } = useTranslation()
+
   function update<K extends keyof FilterFormValues>(key: K, value: FilterFormValues[K]): void {
     onChange({ ...values, [key]: value })
   }
@@ -54,10 +57,10 @@ export function FileFilterBar({
         <div className="space-y-1">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ListFilter className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Filtreler
+            {t('files.filterBar.title')}
           </CardTitle>
           <CardDescription className="text-xs">
-            Filtreler &quot;Tara&quot; düğmesine basıldığında uygulanır.
+            {t('files.filterBar.description')}
           </CardDescription>
         </div>
         <Button
@@ -68,12 +71,12 @@ export function FileFilterBar({
           disabled={disabled}
         >
           <RefreshCw aria-hidden="true" />
-          Temizle
+          {t('files.filterBar.clear')}
         </Button>
       </CardHeader>
       <CardContent className="p-4 pt-2">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Uzantılar (virgülle)" htmlFor="filter-extensions">
+          <Field label={t('files.filterBar.extensions.label')} htmlFor="filter-extensions">
             <Input
               id="filter-extensions"
               data-testid="filter-extensions"
@@ -83,17 +86,17 @@ export function FileFilterBar({
               disabled={disabled}
             />
           </Field>
-          <Field label="Ad içerir" htmlFor="filter-name">
+          <Field label={t('files.filterBar.nameContains.label')} htmlFor="filter-name">
             <Input
               id="filter-name"
               data-testid="filter-name"
-              placeholder="rapor"
+              placeholder={t('files.filterBar.nameContains.placeholder')}
               value={values.nameContains}
               onChange={(event) => update('nameContains', event.target.value)}
               disabled={disabled}
             />
           </Field>
-          <Field label="Min. boyut (MB)" htmlFor="filter-min-size">
+          <Field label={t('files.filterBar.minSize.label')} htmlFor="filter-min-size">
             <Input
               id="filter-min-size"
               data-testid="filter-min-size"
@@ -106,7 +109,7 @@ export function FileFilterBar({
               disabled={disabled}
             />
           </Field>
-          <Field label="Maks. boyut (MB)" htmlFor="filter-max-size">
+          <Field label={t('files.filterBar.maxSize.label')} htmlFor="filter-max-size">
             <Input
               id="filter-max-size"
               data-testid="filter-max-size"
@@ -119,7 +122,7 @@ export function FileFilterBar({
               disabled={disabled}
             />
           </Field>
-          <Field label="Bu tarihten sonra" htmlFor="filter-after">
+          <Field label={t('files.filterBar.modifiedAfter.label')} htmlFor="filter-after">
             <Input
               id="filter-after"
               data-testid="filter-after"
@@ -129,7 +132,7 @@ export function FileFilterBar({
               disabled={disabled}
             />
           </Field>
-          <Field label="Bu tarihten önce" htmlFor="filter-before">
+          <Field label={t('files.filterBar.modifiedBefore.label')} htmlFor="filter-before">
             <Input
               id="filter-before"
               data-testid="filter-before"

@@ -109,6 +109,7 @@ export interface FilesProgress {
 
 export interface AppApi {
   getVersion: () => Promise<string>
+  getInitialLanguage: () => Language
 }
 
 export type SettingsSetResult = { ok: true } | { ok: false; error: string }

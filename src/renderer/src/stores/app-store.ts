@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { DEFAULT_LANGUAGE, type Language } from '../../../shared/schemas/settings'
+import type { Language } from '../../../shared/schemas/settings'
 
 function isLanguage(value: unknown): value is Language {
   return value === 'tr' || value === 'en'
@@ -16,7 +16,9 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set) => ({
   version: null,
-  language: DEFAULT_LANGUAGE,
+  // İlk kare main'in belirlediği dille çizilir (TR→EN flash yok); initLanguage
+  // mount sonrası DB'deki kayıtla teyit eder.
+  language: window.api.app.getInitialLanguage(),
   loadVersion: async () => {
     try {
       const version = await window.api.app.getVersion()

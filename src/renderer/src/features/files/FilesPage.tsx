@@ -25,6 +25,7 @@ import {
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
 import { Toast, type ToastKind } from '@renderer/components/ui/toast'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type {
   DeepAnalysis,
   DuplicateGroup,
@@ -54,6 +55,7 @@ type BusyKind = 'scan' | 'pick' | 'create' | 'analyze' | 'duplicates' | 'deepAna
 type DialogKind = 'move' | 'copy' | 'rename' | null
 
 export function FilesPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [currentDir, setCurrentDir] = useState('')
   const [recursive, setRecursive] = useState(true)
   const [filterValues, setFilterValues] = useState<FilterFormValues>(EMPTY_FILTERS)
@@ -128,10 +130,10 @@ export function FilesPage(): React.JSX.Element {
   async function runScan(dirArg?: string, silent = false): Promise<boolean> {
     const dir = (dirArg ?? currentDir).trim()
     if (!dir) {
-      setError('Taranacak klasör yolunu girin veya Klasör Seç ile seçin')
+      setError(t('files.page.error.noDir'))
       return false
     }
-    const filterError = validateFilterForm(filterValues)
+    const filterError = validateFilterForm(filterValues, t)
     if (filterError) {
       setError(filterError)
       return false
@@ -157,7 +159,7 @@ export function FilesPage(): React.JSX.Element {
       setDuplicateGroups(null)
       return true
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
       return false
     } finally {
       if (!silent) setBusy(null)
@@ -178,7 +180,7 @@ export function FilesPage(): React.JSX.Element {
       setBusy(null)
       await runScan(result.data)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -188,11 +190,11 @@ export function FilesPage(): React.JSX.Element {
     const dir = currentDir.trim()
     const name = newFolderName.trim()
     if (!dir) {
-      setError('Önce bir klasör tarayın')
+      setError(t('files.page.error.scanFirst'))
       return
     }
     if (!name) {
-      setError('Yeni klasör için bir ad girin')
+      setError(t('files.page.error.folderNameRequired'))
       return
     }
 
@@ -206,10 +208,13 @@ export function FilesPage(): React.JSX.Element {
         return
       }
       setNewFolderName('')
-      showToast('success', `Klasör oluşturuldu: ${baseName(result.data.path)}`)
+      showToast(
+        'success',
+        t('files.page.toast.folderCreated', { name: baseName(result.data.path) })
+      )
       await runScan(undefined, true)
     } catch (err) {
-      const message = errorText(err)
+      const message = errorText(err, t('files.error.unknown'))
       setError(message)
       showToast('error', message)
     } finally {
@@ -220,7 +225,7 @@ export function FilesPage(): React.JSX.Element {
   async function handleAnalyze(): Promise<void> {
     const dir = currentDir.trim()
     if (!dir) {
-      setError('Önce bir klasör seçin')
+      setError(t('files.page.error.chooseDirFirst'))
       return
     }
 
@@ -234,7 +239,7 @@ export function FilesPage(): React.JSX.Element {
       }
       setAnalysis(result.data)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
     }
@@ -243,7 +248,7 @@ export function FilesPage(): React.JSX.Element {
   async function handleFindDuplicates(): Promise<void> {
     const dir = currentDir.trim()
     if (!dir) {
-      setError('Önce bir klasör seçin')
+      setError(t('files.page.error.chooseDirFirst'))
       return
     }
 
@@ -259,7 +264,7 @@ export function FilesPage(): React.JSX.Element {
       }
       setDuplicateGroups(result.data)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
       setProgress(null)
@@ -269,7 +274,7 @@ export function FilesPage(): React.JSX.Element {
   async function handleDeepAnalyze(): Promise<void> {
     const dir = currentDir.trim()
     if (!dir) {
-      setError('Önce bir klasör seçin')
+      setError(t('files.page.error.chooseDirFirst'))
       return
     }
 
@@ -284,7 +289,7 @@ export function FilesPage(): React.JSX.Element {
       }
       setDeepAnalysis(result.data)
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t('files.error.unknown')))
     } finally {
       setBusy(null)
       setProgress(null)
@@ -293,23 +298,24 @@ export function FilesPage(): React.JSX.Element {
 
   function handleCompleted(operationReport: FileOperationReport): void {
     setReport(operationReport)
-    const parts = [`${operationReport.succeeded} başarılı`]
-    if (operationReport.failed > 0) parts.push(`${operationReport.failed} başarısız`)
-    if (operationReport.skipped > 0) parts.push(`${operationReport.skipped} atlandı`)
+    const parts = [t('files.page.toast.part.succeeded', { count: operationReport.succeeded })]
+    if (operationReport.failed > 0) {
+      parts.push(t('files.page.toast.part.failed', { count: operationReport.failed }))
+    }
+    if (operationReport.skipped > 0) {
+      parts.push(t('files.page.toast.part.skipped', { count: operationReport.skipped }))
+    }
     const kind: ToastKind =
       operationReport.failed > 0 ? 'error' : operationReport.succeeded > 0 ? 'success' : 'info'
-    showToast(kind, `İşlem tamamlandı: ${parts.join(', ')}`)
+    showToast(kind, t('files.page.toast.completed', { summary: parts.join(', ') }))
     void runScan(undefined, true)
   }
 
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dosyalar</h1>
-        <p className="text-sm text-muted-foreground">
-          Klasör tarayın ve filtreleyin; taşıma, kopyalama ve yeniden adlandırmayı önce ön izleyin,
-          sonra onaylayın.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('files.page.title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('files.page.description')}</p>
       </div>
 
       {progress && busy === progress.kind && (
@@ -318,8 +324,8 @@ export function FilesPage(): React.JSX.Element {
           role="progressbar"
           aria-label={
             progress.kind === 'duplicates'
-              ? 'Yinelenen dosyalar aranıyor'
-              : 'Derin analiz yapılıyor'
+              ? t('files.page.progress.duplicates')
+              : t('files.page.progress.deepAnalyze')
           }
           aria-valuemin={0}
           aria-valuemax={progress.data.total || undefined}
@@ -350,7 +356,7 @@ export function FilesPage(): React.JSX.Element {
       {error && (
         <Alert variant="destructive" data-testid="error-alert">
           <CircleAlert aria-hidden="true" />
-          <AlertTitle>Hata</AlertTitle>
+          <AlertTitle>{t('files.page.error.title')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -360,8 +366,8 @@ export function FilesPage(): React.JSX.Element {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               data-testid="folder-path-input"
-              aria-label="Klasör yolu"
-              placeholder={'Klasör yolu (örn. C:\\Users\\...\\Belgeler)'}
+              aria-label={t('files.page.folderPath.label')}
+              placeholder={t('files.page.folderPath.placeholder')}
               value={currentDir}
               onChange={(event) => setCurrentDir(event.target.value)}
               onKeyDown={(event) => {
@@ -382,7 +388,7 @@ export function FilesPage(): React.JSX.Element {
                 ) : (
                   <FolderOpen aria-hidden="true" />
                 )}
-                Klasör Seç
+                {t('files.page.actions.pickFolder')}
               </Button>
               <Button
                 data-testid="scan-button"
@@ -394,7 +400,7 @@ export function FilesPage(): React.JSX.Element {
                 ) : (
                   <Search aria-hidden="true" />
                 )}
-                Tara
+                {t('files.page.actions.scan')}
               </Button>
             </div>
           </div>
@@ -406,7 +412,7 @@ export function FilesPage(): React.JSX.Element {
                 onChange={(event) => setRecursive(event.target.checked)}
                 disabled={busy !== null}
               />
-              Alt klasörleri dahil et
+              {t('files.page.includeSubfolders')}
             </label>
             {busy !== null && (
               <span
@@ -414,7 +420,7 @@ export function FilesPage(): React.JSX.Element {
                 className="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                İşleniyor...
+                {t('files.page.busy')}
               </span>
             )}
           </div>
@@ -444,11 +450,11 @@ export function FilesPage(): React.JSX.Element {
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-sm">İşlemler</CardTitle>
+              <CardTitle className="text-sm">{t('files.page.actions.title')}</CardTitle>
               <CardDescription className="text-xs" data-testid="selection-summary">
                 {hasSelection
-                  ? `${selectedEntries.length} öğe seçili`
-                  : 'İşlem için tablodan öğe seçin'}
+                  ? t('files.page.actions.selectedCount', { count: selectedEntries.length })
+                  : t('files.page.actions.selectHint')}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 p-4 pt-2">
@@ -459,7 +465,7 @@ export function FilesPage(): React.JSX.Element {
                   disabled={!hasSelection || busy !== null}
                 >
                   <ArrowRightLeft aria-hidden="true" />
-                  Taşı
+                  {t('files.actions.move')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -468,7 +474,7 @@ export function FilesPage(): React.JSX.Element {
                   disabled={!hasSelection || busy !== null}
                 >
                   <Copy aria-hidden="true" />
-                  Kopyala
+                  {t('files.actions.copy')}
                 </Button>
                 <Button
                   variant="outline"
@@ -477,7 +483,7 @@ export function FilesPage(): React.JSX.Element {
                   disabled={!hasSelection || busy !== null}
                 >
                   <PencilLine aria-hidden="true" />
-                  Yeniden Adlandır
+                  {t('files.actions.rename')}
                 </Button>
               </div>
 
@@ -486,12 +492,12 @@ export function FilesPage(): React.JSX.Element {
                   htmlFor="new-folder-name"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Yeni klasör
+                  {t('files.page.newFolder.label')}
                 </label>
                 <Input
                   id="new-folder-name"
                   data-testid="new-folder-input"
-                  placeholder="Klasör adı"
+                  placeholder={t('files.page.newFolder.placeholder')}
                   value={newFolderName}
                   onChange={(event) => setNewFolderName(event.target.value)}
                   onKeyDown={(event) => {
@@ -514,7 +520,7 @@ export function FilesPage(): React.JSX.Element {
                   ) : (
                     <FolderPlus aria-hidden="true" />
                   )}
-                  Klasör Oluştur
+                  {t('files.page.newFolder.create')}
                 </Button>
               </div>
 
@@ -531,7 +537,7 @@ export function FilesPage(): React.JSX.Element {
                   ) : (
                     <BarChart3 aria-hidden="true" />
                   )}
-                  Klasörü Analiz Et
+                  {t('files.page.actions.analyze')}
                 </Button>
                 <Button
                   variant="outline"
@@ -545,7 +551,7 @@ export function FilesPage(): React.JSX.Element {
                   ) : (
                     <Files aria-hidden="true" />
                   )}
-                  Yinelenenleri Bul
+                  {t('files.page.actions.findDuplicates')}
                 </Button>
                 <Button
                   variant="outline"
@@ -559,7 +565,7 @@ export function FilesPage(): React.JSX.Element {
                   ) : (
                     <FolderSearch aria-hidden="true" />
                   )}
-                  Derin Analiz
+                  {t('files.page.actions.deepAnalyze')}
                 </Button>
               </div>
             </CardContent>

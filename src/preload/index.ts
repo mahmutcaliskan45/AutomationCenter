@@ -2,9 +2,22 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { AutomationCenterApi, FilesProgress, Language } from '../shared/types/api'
 
+const INITIAL_LANGUAGE_ARG = '--initial-language='
+
+/**
+ * Main'in `additionalArguments` ile geçirdiği başlangıç dilini okur.
+ * `--initial-language=tr|en` yoksa ya da değer tanınmıyorsa 'tr' döner.
+ */
+export function parseInitialLanguageArg(argv: string[]): Language {
+  const arg = argv.find((item) => item.startsWith(INITIAL_LANGUAGE_ARG))
+  const value = arg?.slice(INITIAL_LANGUAGE_ARG.length)
+  return value === 'en' ? 'en' : 'tr'
+}
+
 const api: AutomationCenterApi = {
   app: {
-    getVersion: () => ipcRenderer.invoke(IPC.appGetVersion)
+    getVersion: () => ipcRenderer.invoke(IPC.appGetVersion),
+    getInitialLanguage: () => parseInitialLanguageArg(process.argv)
   },
   settings: {
     get: (key) => ipcRenderer.invoke(IPC.settingsGet, key),

@@ -4,7 +4,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { APP_ID, MAIN_WINDOW } from '../shared/constants'
-import type { SettingValues } from '../shared/schemas/settings'
+import { DEFAULT_LANGUAGE, type Language, type SettingValues } from '../shared/schemas/settings'
 import { closeDb, getDb } from './db/client'
 import { resolveInitialLanguage } from './infra/installerLocale'
 import { logger } from './infra/logger'
@@ -21,6 +21,10 @@ import { AUTOMATION_TEMPLATES } from '../shared/automationTemplates'
 // app.getPath çağrısından önce ayarlanmalıdır.
 app.setName('automation-center')
 
+// whenReady'de DB/registry'den belirlenen dil; ilk renderer karesi doğru dilde
+// açılsın diye createWindow'da preload argümanı olarak aktarılır.
+let initialLanguage: Language = DEFAULT_LANGUAGE
+
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: MAIN_WINDOW.width,
@@ -33,6 +37,7 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
+      additionalArguments: [`--initial-language=${initialLanguage}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false
@@ -89,6 +94,7 @@ app.whenReady().then(async () => {
     // Dil, pencere oluşturulmadan önce belirlenmeli: önce DB'deki kayıtlı değer,
     // yoksa kurulumun yazdığı registry değeri, o da yoksa varsayılan (tr).
     const { language, source } = await resolveInitialLanguage(settingsRepo)
+    initialLanguage = language
     logger.info(`[i18n] Dil ayarı belirlendi: ${language} (kaynak: ${source})`)
 
     if (settingsRepo.get<number>('trashRetentionDays') === undefined) {

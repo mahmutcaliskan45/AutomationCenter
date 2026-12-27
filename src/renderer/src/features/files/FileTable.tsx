@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow
 } from '@renderer/components/ui/table'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type { FileEntry } from '../../../../shared/types/api'
 import { extLabel, formatBytes, formatDate } from './fileFormat'
 
@@ -34,6 +35,7 @@ export function FileTable({
   onToggleMany,
   onClearSelection
 }: FileTableProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [page, setPage] = useState(1)
   const selectPageRef = useRef<HTMLInputElement>(null)
 
@@ -57,10 +59,12 @@ export function FileTable({
     <div className="flex min-w-0 flex-col" data-testid="file-table">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span data-testid="entry-count">{entries.length} öğe</span>
+          <span data-testid="entry-count">
+            {t('files.table.entryCount', { count: entries.length })}
+          </span>
           {selected.size > 0 && (
             <Badge variant="secondary" data-testid="selected-count">
-              {selected.size} seçili
+              {t('files.table.selectedCount', { count: selected.size })}
             </Badge>
           )}
         </div>
@@ -77,7 +81,7 @@ export function FileTable({
             }
             disabled={entries.length === 0}
           >
-            Tümünü seç
+            {t('files.table.selectAll')}
           </Button>
           <Button
             variant="ghost"
@@ -86,7 +90,7 @@ export function FileTable({
             onClick={onClearSelection}
             disabled={selected.size === 0}
           >
-            Seçimi temizle
+            {t('files.table.clearSelection')}
           </Button>
         </div>
       </div>
@@ -98,7 +102,7 @@ export function FileTable({
               <Checkbox
                 ref={selectPageRef}
                 data-testid="select-page-checkbox"
-                aria-label="Bu sayfadaki tüm öğeleri seç"
+                aria-label={t('files.table.selectPageAria')}
                 checked={allOnPageSelected}
                 onChange={() =>
                   onToggleMany(
@@ -109,10 +113,10 @@ export function FileTable({
                 disabled={pageEntries.length === 0}
               />
             </TableHead>
-            <TableHead>Ad</TableHead>
-            <TableHead className="w-[88px]">Tür</TableHead>
-            <TableHead className="w-[88px] text-right">Boyut</TableHead>
-            <TableHead className="w-[132px]">Değiştirilme</TableHead>
+            <TableHead>{t('files.table.header.name')}</TableHead>
+            <TableHead className="w-[88px]">{t('files.table.header.type')}</TableHead>
+            <TableHead className="w-[88px] text-right">{t('files.table.header.size')}</TableHead>
+            <TableHead className="w-[132px]">{t('files.table.header.modified')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -120,10 +124,10 @@ export function FileTable({
             <TableRow className="hover:bg-transparent">
               <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
                 {!scanned
-                  ? 'Henüz tarama yapılmadı. Bir klasör seçip "Tara" düğmesine basın.'
+                  ? t('files.table.empty.notScanned')
                   : entries.length === 0
-                    ? 'Ölçütlere uyan öğe bulunamadı.'
-                    : 'Bu sayfada öğe yok.'}
+                    ? t('files.table.empty.noMatch')
+                    : t('files.table.empty.noItemsOnPage')}
               </TableCell>
             </TableRow>
           )}
@@ -142,7 +146,7 @@ export function FileTable({
                   <Checkbox
                     data-testid="file-checkbox"
                     data-path={entry.path}
-                    aria-label={`${entry.name} seç`}
+                    aria-label={t('files.table.selectItemAria', { name: entry.name })}
                     checked={isSelected}
                     onChange={() => onToggle(entry.path)}
                   />
@@ -162,9 +166,11 @@ export function FileTable({
                 </TableCell>
                 <TableCell>
                   {entry.isDirectory ? (
-                    <Badge variant="secondary">Klasör</Badge>
+                    <Badge variant="secondary">{t('files.table.kind.folder')}</Badge>
                   ) : (
-                    <Badge variant="outline">{entry.ext ? extLabel(entry.ext) : 'DOSYA'}</Badge>
+                    <Badge variant="outline">
+                      {entry.ext ? extLabel(entry.ext) : t('files.table.kind.file')}
+                    </Badge>
                   )}
                 </TableCell>
                 <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
@@ -193,7 +199,7 @@ export function FileTable({
               disabled={safePage <= 1}
             >
               <ChevronLeft aria-hidden="true" />
-              Önceki
+              {t('files.table.pagination.prev')}
             </Button>
             <span className="px-1 tabular-nums">
               {safePage} / {totalPages}
@@ -205,7 +211,7 @@ export function FileTable({
               onClick={() => setPage(Math.min(totalPages, safePage + 1))}
               disabled={safePage >= totalPages}
             >
-              Sonraki
+              {t('files.table.pagination.next')}
               <ChevronRight aria-hidden="true" />
             </Button>
           </div>

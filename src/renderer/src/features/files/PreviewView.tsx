@@ -2,15 +2,17 @@ import { AlertTriangle, ArrowRightLeft, CircleAlert } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '@renderer/components/ui/alert'
 import { Badge } from '@renderer/components/ui/badge'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import type { I18nKey } from '../../../../shared/i18n'
 import type { DryRunResult, PlannedOperation } from '../../../../shared/types/api'
 import { baseName } from './fileFormat'
 
 const DEFAULT_LIMIT = 50
 
-const OP_LABELS: Record<PlannedOperation['opType'], string> = {
-  move: 'Taşı',
-  copy: 'Kopyala',
-  rename: 'Yeniden Adlandır'
+const OP_LABEL_KEYS: Record<PlannedOperation['opType'], I18nKey> = {
+  move: 'files.actions.move',
+  copy: 'files.actions.copy',
+  rename: 'files.actions.rename'
 }
 
 interface PreviewViewProps {
@@ -22,6 +24,7 @@ export function PreviewView({
   preview,
   limit = DEFAULT_LIMIT
 }: PreviewViewProps): React.JSX.Element {
+  const { t } = useTranslation()
   const shownPlanned = preview.planned.slice(0, limit)
   const hiddenPlanned = preview.planned.length - shownPlanned.length
   const shownSkipped = preview.skipped.slice(0, limit)
@@ -32,7 +35,7 @@ export function PreviewView({
       {preview.warnings.length > 0 && (
         <Alert variant="warning" data-testid="preview-warnings">
           <AlertTriangle aria-hidden="true" />
-          <AlertTitle>Uyarılar</AlertTitle>
+          <AlertTitle>{t('files.preview.warnings')}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc space-y-0.5 pl-4">
               {preview.warnings.map((warning, index) => (
@@ -45,19 +48,21 @@ export function PreviewView({
 
       <div className="flex flex-wrap items-center gap-2" data-testid="preview-summary">
         <Badge variant="success" data-testid="preview-planned-count">
-          {preview.planned.length} planlandı
+          {t('files.preview.plannedCount', { count: preview.planned.length })}
         </Badge>
         <Badge
           variant={preview.skipped.length > 0 ? 'warning' : 'secondary'}
           data-testid="preview-skipped-count"
         >
-          {preview.skipped.length} atlanacak
+          {t('files.preview.skippedCount', { count: preview.skipped.length })}
         </Badge>
       </div>
 
       {preview.planned.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium text-muted-foreground">Planlanan işlemler</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">
+            {t('files.preview.plannedTitle')}
+          </h3>
           <ul className="flex flex-col gap-1.5" data-testid="preview-planned-list">
             {shownPlanned.map((op) => (
               <li
@@ -67,7 +72,7 @@ export function PreviewView({
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <Badge variant={op.opType === 'rename' ? 'secondary' : 'default'}>
-                    {OP_LABELS[op.opType]}
+                    {t(OP_LABEL_KEYS[op.opType])}
                   </Badge>
                   <span className="font-medium" title={op.sourcePath}>
                     {baseName(op.sourcePath)}
@@ -84,19 +89,21 @@ export function PreviewView({
             ))}
           </ul>
           {hiddenPlanned > 0 && (
-            <p className="text-xs text-muted-foreground">… ve {hiddenPlanned} işlem daha</p>
+            <p className="text-xs text-muted-foreground">
+              {t('files.preview.moreOperations', { count: hiddenPlanned })}
+            </p>
           )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="preview-empty">
-          Onaylanacak işlem yok.
+          {t('files.preview.empty')}
         </p>
       )}
 
       {preview.skipped.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3 className="text-xs font-medium text-muted-foreground">
-            Atlanacaklar ({preview.skipped.length})
+            {t('files.preview.skippedTitle', { count: preview.skipped.length })}
           </h3>
           <ul className="flex flex-col gap-1.5" data-testid="preview-skipped-list">
             {shownSkipped.map((skip) => (
@@ -116,7 +123,9 @@ export function PreviewView({
             ))}
           </ul>
           {hiddenSkipped > 0 && (
-            <p className="text-xs text-muted-foreground">… ve {hiddenSkipped} öğe daha</p>
+            <p className="text-xs text-muted-foreground">
+              {t('files.preview.moreItems', { count: hiddenSkipped })}
+            </p>
           )}
         </div>
       )}

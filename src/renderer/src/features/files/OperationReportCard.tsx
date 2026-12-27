@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle
 } from '@renderer/components/ui/card'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import type { FileOperationReport } from '../../../../shared/types/api'
 import { formatDuration } from './fileFormat'
 
@@ -30,6 +31,7 @@ export function OperationReportCard({
   report,
   onDismiss
 }: OperationReportCardProps): React.JSX.Element {
+  const { t } = useTranslation()
   const problems = report.operations.filter((operation) => operation.status !== 'success')
   const shownProblems = problems.slice(0, MAX_PROBLEMS)
   const hiddenProblems = problems.length - shownProblems.length
@@ -38,22 +40,22 @@ export function OperationReportCard({
     <Card data-testid="report-summary">
       <CardHeader className="flex-row items-start justify-between gap-4 space-y-0 p-4 pb-2">
         <div className="space-y-1">
-          <CardTitle className="text-sm">Son işlem raporu</CardTitle>
+          <CardTitle className="text-sm">{t('files.report.title')}</CardTitle>
           <CardDescription className="text-xs">
-            {formatDuration(report.durationMs)} sürdü
+            {t('files.report.duration', { duration: formatDuration(report.durationMs, t) })}
           </CardDescription>
         </div>
         <Button variant="ghost" size="sm" onClick={onDismiss}>
-          Temizle
+          {t('files.report.dismiss')}
         </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-4 pt-2">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <Stat label="Toplam" value={report.total} />
-          <Stat label="Başarılı" value={report.succeeded} />
-          <Stat label="Başarısız" value={report.failed} />
-          <Stat label="Atlanan" value={report.skipped} />
-          <Stat label="Süre" value={formatDuration(report.durationMs)} />
+          <Stat label={t('files.report.total')} value={report.total} />
+          <Stat label={t('files.report.succeeded')} value={report.succeeded} />
+          <Stat label={t('files.report.failed')} value={report.failed} />
+          <Stat label={t('files.report.skipped')} value={report.skipped} />
+          <Stat label={t('files.report.time')} value={formatDuration(report.durationMs, t)} />
         </div>
 
         {shownProblems.length > 0 && (
@@ -65,7 +67,9 @@ export function OperationReportCard({
               >
                 <span className="flex items-center gap-2">
                   <Badge variant={operation.status === 'failed' ? 'destructive' : 'warning'}>
-                    {operation.status === 'failed' ? 'Başarısız' : 'Atlandı'}
+                    {operation.status === 'failed'
+                      ? t('files.report.failed')
+                      : t('files.report.statusSkipped')}
                   </Badge>
                   <span className="min-w-0 break-all" title={operation.sourcePath}>
                     {operation.sourcePath}
@@ -77,7 +81,9 @@ export function OperationReportCard({
               </li>
             ))}
             {hiddenProblems > 0 && (
-              <li className="text-xs text-muted-foreground">… ve {hiddenProblems} öğe daha</li>
+              <li className="text-xs text-muted-foreground">
+                {t('files.preview.moreItems', { count: hiddenProblems })}
+              </li>
             )}
           </ul>
         )}
