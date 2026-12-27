@@ -2,6 +2,7 @@ export const IPC = {
   appGetVersion: 'app:getVersion',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
+  settingsLanguageChanged: 'settings:language-changed',
   safeRootsList: 'safe-roots:list',
   safeRootsAdd: 'safe-roots:add',
   safeRootsRemove: 'safe-roots:remove',

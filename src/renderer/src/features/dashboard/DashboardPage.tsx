@@ -32,7 +32,9 @@ import {
   DialogTitle
 } from '@renderer/components/ui/dialog'
 import { Toast, type ToastKind } from '@renderer/components/ui/toast'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { cn } from '@renderer/lib/utils'
+import type { I18nKey } from '../../../../shared/i18n'
 import type {
   AutomationDefinition,
   AutomationRunEvent
@@ -76,12 +78,12 @@ function formatPercent(rate: number): string {
   return `%${Math.round(rate * 100)}`
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  success: 'Başarılı',
-  failed: 'Başarısız',
-  running: 'Çalışıyor',
-  cancelled: 'İptal edildi',
-  pending: 'Bekliyor'
+const STATUS_LABEL_KEYS: Record<string, I18nKey> = {
+  success: 'dashboard.status.success',
+  failed: 'dashboard.status.failed',
+  running: 'dashboard.status.running',
+  cancelled: 'dashboard.status.cancelled',
+  pending: 'dashboard.status.pending'
 }
 
 function statusVariant(status: string): BadgeProps['variant'] {
@@ -92,9 +94,11 @@ function statusVariant(status: string): BadgeProps['variant'] {
 }
 
 function StatusBadge({ status }: { status: string }): React.JSX.Element {
+  const { t } = useTranslation()
+  const labelKey = STATUS_LABEL_KEYS[status]
   return (
     <Badge variant={statusVariant(status)} data-testid="status-badge" data-status={status}>
-      {STATUS_LABELS[status] ?? status}
+      {labelKey ? t(labelKey) : status}
     </Badge>
   )
 }
@@ -164,6 +168,7 @@ function EmptyState({
 
 export function DashboardPage(): React.JSX.Element {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [automationDefs, setAutomationDefs] = useState<Map<string, AutomationDefinition>>(new Map())
   const [profileDefs, setProfileDefs] = useState<Map<string, WorkProfile>>(new Map())
@@ -226,7 +231,7 @@ export function DashboardPage(): React.JSX.Element {
         }
       } catch (caught) {
         if (seq !== requestSeq.current) return
-        setError(caught instanceof Error ? caught.message : 'Genel bakış yüklenemedi')
+        setError(caught instanceof Error ? caught.message : t('dashboard.error.title'))
       } finally {
         if (seq === requestSeq.current) {
           setLoading(false)
@@ -234,7 +239,7 @@ export function DashboardPage(): React.JSX.Element {
         }
       }
     },
-    []
+    [t]
   )
 
   // Açılışta yükle + 30 sn interval + sekme geri geldiğinde (visibilitychange) yenile.
@@ -275,7 +280,7 @@ export function DashboardPage(): React.JSX.Element {
   async function runAutomation(target: TopAutomation): Promise<void> {
     setConfirmAutomation(null)
     if (!automationDefs.has(target.automationId)) {
-      showToast('error', `${target.name} artık mevcut değil. Liste yenilendi.`)
+      showToast('error', t('dashboard.toast.itemMissing', { name: target.name }))
       await load('silent')
       return
     }
@@ -284,25 +289,33 @@ export function DashboardPage(): React.JSX.Element {
       // Mevcut automation:run kanalı; motor tanımı kimlik üzerinden çözer ve kaydı kendisi açar.
       const response = await window.api.automations.run(target.automationId)
       if (!response.ok) {
-        showToast('error', `${target.name} çalıştırılamadı: ${response.error}`)
+        showToast(
+          'error',
+          t('dashboard.toast.automationFailedWith', { name: target.name, error: response.error })
+        )
         return
       }
       const result = response.data
       if (result.status === 'success') {
-        showToast('success', `${target.name} başarıyla çalıştırıldı.`)
+        showToast('success', t('dashboard.toast.automationSucceeded', { name: target.name }))
       } else if (result.status === 'cancelled') {
-        showToast('info', `${target.name} çalıştırması iptal edildi.`)
+        showToast('info', t('dashboard.toast.automationCancelled', { name: target.name }))
       } else {
         const failedStep = result.steps.find((step) => step.status === 'failed' && step.message)
         showToast(
           'error',
-          `${target.name} çalıştırması başarısız oldu${failedStep?.message ? `: ${failedStep.message}` : '.'}`
+          t('dashboard.toast.automationFailedDetail', {
+            name: target.name,
+            detail: failedStep?.message ? `: ${failedStep.message}` : '.'
+          })
         )
       }
     } catch (caught) {
       showToast(
         'error',
-        caught instanceof Error ? caught.message : `${target.name} çalıştırılamadı.`
+        caught instanceof Error
+          ? caught.message
+          : t('dashboard.toast.automationFailedGeneric', { name: target.name })
       )
     } finally {
       setAskEvent(null)
@@ -314,7 +327,7 @@ export function DashboardPage(): React.JSX.Element {
   async function launchProfile(target: FrequentProfile): Promise<void> {
     const profile = profileDefs.get(target.profileId)
     if (!profile) {
-      showToast('error', `${target.name} artık mevcut değil. Liste yenilendi.`)
+      showToast('error', t('dashboard.toast.itemMissing', { name: target.name }))
       await load('silent')
       return
     }
@@ -322,19 +335,28 @@ export function DashboardPage(): React.JSX.Element {
     try {
       const response = await window.api.profiles.run(profile)
       if (!response.ok) {
-        showToast('error', `${profile.name} başlatılamadı: ${response.error}`)
+        showToast(
+          'error',
+          t('dashboard.toast.profileFailedWith', { name: profile.name, error: response.error })
+        )
         return
       }
       const result = response.data
       if (result.ok) {
-        showToast('success', `${profile.name} başlatıldı (${result.started} adım).`)
+        showToast(
+          'success',
+          t('dashboard.toast.profileStarted', { name: profile.name, count: result.started })
+        )
       } else if (result.missingApps.length > 0 && result.failed === 0) {
         const names = result.missingApps.map((app) => app.name).join(', ')
         showToast(
           'error',
-          result.missingApps.length === 1
-            ? `${names} uygulaması bulunamadı.`
-            : `${names} uygulamaları bulunamadı.`
+          t(
+            result.missingApps.length === 1
+              ? 'dashboard.toast.appMissingOne'
+              : 'dashboard.toast.appsMissingMany',
+            { names }
+          )
         )
       } else {
         const failedDetail = result.details.find(
@@ -342,13 +364,18 @@ export function DashboardPage(): React.JSX.Element {
         )
         showToast(
           'error',
-          `${profile.name} başlatılamadı${failedDetail ? `: ${failedDetail.message}` : '.'}`
+          t('dashboard.toast.profileFailedDetail', {
+            name: profile.name,
+            detail: failedDetail ? `: ${failedDetail.message}` : '.'
+          })
         )
       }
     } catch (caught) {
       showToast(
         'error',
-        caught instanceof Error ? caught.message : `${profile.name} başlatılamadı.`
+        caught instanceof Error
+          ? caught.message
+          : t('dashboard.toast.profileFailedGeneric', { name: profile.name })
       )
     } finally {
       setLaunchingProfileId(null)
@@ -364,15 +391,13 @@ export function DashboardPage(): React.JSX.Element {
     <div className="space-y-6" data-testid="dashboard-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Hoş geldin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Kayıtlı otomasyonların, çalışma profillerin ve son işlemlerin tek bakışta özeti.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('dashboard.title')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           {overview && (
             <span className="text-xs text-muted-foreground" data-testid="dashboard-updated-at">
-              Son güncelleme: {formatClock(overview.generatedAt)}
+              {t('dashboard.updatedAt', { time: formatClock(overview.generatedAt) })}
             </span>
           )}
           <Button
@@ -386,7 +411,7 @@ export function DashboardPage(): React.JSX.Element {
               className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')}
               aria-hidden="true"
             />
-            Yenile
+            {t('dashboard.refresh')}
           </Button>
         </div>
       </div>
@@ -396,16 +421,16 @@ export function DashboardPage(): React.JSX.Element {
           className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground"
           data-testid="dashboard-loading"
         >
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Genel bakış yükleniyor…
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t('dashboard.loading')}
         </div>
       ) : !overview ? (
         <Alert variant="destructive" data-testid="dashboard-error">
           <CircleAlert aria-hidden="true" />
-          <AlertTitle>Genel bakış yüklenemedi</AlertTitle>
+          <AlertTitle>{t('dashboard.error.title')}</AlertTitle>
           <AlertDescription className="space-y-3">
-            <p>{error ?? 'Bilinmeyen hata'}</p>
+            <p>{error ?? t('dashboard.error.unknown')}</p>
             <Button variant="outline" size="sm" onClick={() => void load('manual')}>
-              Yeniden dene
+              {t('dashboard.error.retry')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -414,40 +439,40 @@ export function DashboardPage(): React.JSX.Element {
           {error && (
             <Alert variant="warning" data-testid="dashboard-refresh-error">
               <CircleAlert aria-hidden="true" />
-              <AlertTitle>Veriler yenilenemedi</AlertTitle>
+              <AlertTitle>{t('dashboard.refreshError.title')}</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
           <section
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
-            aria-label="İstatistikler"
+            aria-label={t('dashboard.stats.aria')}
             data-testid="dashboard-stats"
           >
             <StatCard
               testId="stat-automations"
               icon={Workflow}
-              label="Otomasyonlar"
+              label={t('dashboard.stats.automations.label')}
               value={overview.stats.automationCount}
-              sub="Kayıtlı otomasyon (şablonlar hariç)"
+              sub={t('dashboard.stats.automations.sub')}
             />
             <StatCard
               testId="stat-profiles"
               icon={FolderKanban}
-              label="Çalışma Profilleri"
+              label={t('dashboard.stats.profiles.label')}
               value={overview.stats.profileCount}
-              sub="Hazır çalışma ortamı"
+              sub={t('dashboard.stats.profiles.sub')}
             />
             <StatCard
               testId="stat-runs7"
               icon={Activity}
-              label="Son 7 Gün"
+              label={t('dashboard.stats.runs7.label')}
               value={overview.stats.runsLast7Days}
-              sub={`30 günde ${overview.stats.runsLast30Days} çalıştırma`}
+              sub={t('dashboard.stats.runs7.sub', { count: overview.stats.runsLast30Days })}
             >
               <div className="space-y-1 pt-1">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Başarı oranı (30g)</span>
+                  <span>{t('dashboard.stats.runs7.successRate')}</span>
                   <span className="font-medium text-foreground" data-testid="stat-success-rate">
                     {successRate === null ? '—' : formatPercent(successRate)}
                   </span>
@@ -469,23 +494,25 @@ export function DashboardPage(): React.JSX.Element {
             <StatCard
               testId="stat-trash"
               icon={Trash2}
-              label="Çöp Kutusu"
-              value={`${overview.trashSummary.count} öğe`}
+              label={t('dashboard.stats.trash.label')}
+              value={t('dashboard.stats.trash.value', { count: overview.trashSummary.count })}
               sub={`${formatSize(overview.trashSummary.sizeBytes)}${
                 overview.trashSummary.oldestAt !== undefined
-                  ? ` · en eski ${formatDateTime(overview.trashSummary.oldestAt)}`
+                  ? t('dashboard.stats.trash.oldest', {
+                      date: formatDateTime(overview.trashSummary.oldestAt)
+                    })
                   : ''
               }`}
             />
             <StatCard
               testId="stat-undo"
               icon={RotateCcw}
-              label="Geri Alınabilir İşlem"
+              label={t('dashboard.stats.undo.label')}
               value={overview.stats.undoAvailableCount}
               sub={
                 overview.stats.undoAvailableCount > 0
-                  ? "İşlem Geçmişi'nden geri alınabilir"
-                  : 'Bekleyen geri alma yok'
+                  ? t('dashboard.stats.undo.subAvailable')
+                  : t('dashboard.stats.undo.subNone')
               }
             />
           </section>
@@ -494,15 +521,15 @@ export function DashboardPage(): React.JSX.Element {
             <Card data-testid="top-automations-card">
               <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 p-4 pb-2">
                 <div className="space-y-1">
-                  <CardTitle className="text-base">Sık Kullanılan Otomasyonlar</CardTitle>
-                  <CardDescription>Son 30 günde en çok çalıştırılanlar</CardDescription>
+                  <CardTitle className="text-base">{t('dashboard.topAutomations.title')}</CardTitle>
+                  <CardDescription>{t('dashboard.topAutomations.description')}</CardDescription>
                 </div>
                 <Link
                   to="/automations"
                   data-testid="link-all-automations"
                   className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Tüm otomasyonlar
+                  {t('dashboard.topAutomations.viewAll')}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </CardHeader>
@@ -511,18 +538,18 @@ export function DashboardPage(): React.JSX.Element {
                   overview.stats.automationCount === 0 ? (
                     <EmptyState
                       testId="empty-automations"
-                      title="Henüz otomasyon yok"
-                      description="İlk otomasyonunuzu oluşturun; burada sık kullanılanlar listelensin."
+                      title={t('dashboard.topAutomations.emptyNone.title')}
+                      description={t('dashboard.topAutomations.emptyNone.description')}
                       to="/automations"
-                      actionLabel="Otomasyonlar'a git"
+                      actionLabel={t('dashboard.topAutomations.emptyNone.action')}
                     />
                   ) : (
                     <EmptyState
                       testId="empty-automations"
-                      title="Son 30 günde çalıştırılan otomasyon yok"
-                      description="Bir otomasyonu çalıştırdığınızda burada görünür."
+                      title={t('dashboard.topAutomations.emptyRecent.title')}
+                      description={t('dashboard.topAutomations.emptyRecent.description')}
                       to="/automations"
-                      actionLabel="Otomasyonlar'a git"
+                      actionLabel={t('dashboard.topAutomations.emptyNone.action')}
                     />
                   )
                 ) : (
@@ -543,15 +570,19 @@ export function DashboardPage(): React.JSX.Element {
                               <StatusBadge status={item.lastStatus} />
                             </div>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Son 30 günde {item.runCount} çalıştırma · Son:{' '}
-                              {formatDateTime(item.lastRunAt)}
+                              {t('dashboard.topAutomations.rowMeta', {
+                                count: item.runCount,
+                                date: formatDateTime(item.lastRunAt)
+                              })}
                             </p>
                           </div>
                           <Button
                             size="sm"
                             variant="secondary"
                             disabled={automationBusy || !available}
-                            title={available ? undefined : 'Bu otomasyon artık mevcut değil'}
+                            title={
+                              available ? undefined : t('dashboard.topAutomations.unavailable')
+                            }
                             onClick={() => setConfirmAutomation(item)}
                             data-testid="run-automation-button"
                             data-automation-id={item.automationId}
@@ -561,7 +592,9 @@ export function DashboardPage(): React.JSX.Element {
                             ) : (
                               <Play className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
-                            {isRunning ? 'Çalışıyor…' : 'Çalıştır'}
+                            {isRunning
+                              ? t('dashboard.topAutomations.running')
+                              : t('dashboard.actions.run')}
                           </Button>
                         </li>
                       )
@@ -574,17 +607,15 @@ export function DashboardPage(): React.JSX.Element {
             <Card data-testid="frequent-profiles-card">
               <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 p-4 pb-2">
                 <div className="space-y-1">
-                  <CardTitle className="text-base">Çalışma Profilleri</CardTitle>
-                  <CardDescription>
-                    Son 30 günde en çok başlatılanlar — tek tıkla başlat
-                  </CardDescription>
+                  <CardTitle className="text-base">{t('dashboard.profiles.title')}</CardTitle>
+                  <CardDescription>{t('dashboard.profiles.description')}</CardDescription>
                 </div>
                 <Link
                   to="/workspaces"
                   data-testid="link-all-profiles"
                   className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Tümü
+                  {t('dashboard.profiles.viewAll')}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </CardHeader>
@@ -593,18 +624,18 @@ export function DashboardPage(): React.JSX.Element {
                   overview.stats.profileCount === 0 ? (
                     <EmptyState
                       testId="empty-profiles"
-                      title="Henüz çalışma profili yok"
-                      description="Uygulama, klasör ve belgeleri tek tıkla açan bir profil oluşturun."
+                      title={t('dashboard.profiles.emptyNone.title')}
+                      description={t('dashboard.profiles.emptyNone.description')}
                       to="/workspaces"
-                      actionLabel="Çalışma Alanları'na git"
+                      actionLabel={t('dashboard.profiles.emptyNone.action')}
                     />
                   ) : (
                     <EmptyState
                       testId="empty-profiles"
-                      title="Son 30 günde başlatılan profil yok"
-                      description="Bir profili başlattığınızda burada görünür."
+                      title={t('dashboard.profiles.emptyRecent.title')}
+                      description={t('dashboard.profiles.emptyRecent.description')}
                       to="/workspaces"
-                      actionLabel="Çalışma Alanları'na git"
+                      actionLabel={t('dashboard.profiles.emptyNone.action')}
                     />
                   )
                 ) : (
@@ -622,15 +653,17 @@ export function DashboardPage(): React.JSX.Element {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{item.name}</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Son 30 günde {item.launchCount} başlatma · Son:{' '}
-                              {formatDateTime(item.lastLaunchAt)}
+                              {t('dashboard.profiles.rowMeta', {
+                                count: item.launchCount,
+                                date: formatDateTime(item.lastLaunchAt)
+                              })}
                             </p>
                           </div>
                           <Button
                             size="sm"
                             variant="secondary"
                             disabled={profileBusy || !available}
-                            title={available ? undefined : 'Bu profil artık mevcut değil'}
+                            title={available ? undefined : t('dashboard.profiles.unavailable')}
                             onClick={() => void launchProfile(item)}
                             data-testid="launch-profile-button"
                             data-profile-id={item.profileId}
@@ -640,7 +673,9 @@ export function DashboardPage(): React.JSX.Element {
                             ) : (
                               <Play className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
-                            {isLaunching ? 'Başlatılıyor…' : 'Başlat'}
+                            {isLaunching
+                              ? t('dashboard.profiles.launching')
+                              : t('dashboard.actions.launch')}
                           </Button>
                         </li>
                       )
@@ -654,15 +689,15 @@ export function DashboardPage(): React.JSX.Element {
           <Card data-testid="recent-runs-card">
             <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 p-4 pb-2">
               <div className="space-y-1">
-                <CardTitle className="text-base">Son Çalıştırmalar</CardTitle>
-                <CardDescription>En son 10 otomasyon çalıştırması</CardDescription>
+                <CardTitle className="text-base">{t('dashboard.recentRuns.title')}</CardTitle>
+                <CardDescription>{t('dashboard.recentRuns.description')}</CardDescription>
               </div>
               <Link
                 to="/history"
                 data-testid="link-all-history"
                 className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
               >
-                Tüm geçmiş
+                {t('dashboard.recentRuns.viewAll')}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </CardHeader>
@@ -670,21 +705,31 @@ export function DashboardPage(): React.JSX.Element {
               {overview.recentRuns.length === 0 ? (
                 <EmptyState
                   testId="empty-runs"
-                  title="Henüz çalıştırma yok"
-                  description="Bir otomasyon çalıştırdığınızda sonuçları burada listelenir."
+                  title={t('dashboard.recentRuns.empty.title')}
+                  description={t('dashboard.recentRuns.empty.description')}
                   to="/automations"
-                  actionLabel="İlk otomasyonu oluştur"
+                  actionLabel={t('dashboard.recentRuns.empty.action')}
                 />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm" data-testid="recent-runs-table">
                     <thead>
                       <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                        <th className="py-2 pr-3 font-medium">Zaman</th>
-                        <th className="py-2 pr-3 font-medium">Otomasyon</th>
-                        <th className="py-2 pr-3 font-medium">Durum</th>
-                        <th className="py-2 pr-3 font-medium">Süre</th>
-                        <th className="py-2 text-right font-medium">Adım</th>
+                        <th className="py-2 pr-3 font-medium">
+                          {t('dashboard.recentRuns.table.time')}
+                        </th>
+                        <th className="py-2 pr-3 font-medium">
+                          {t('dashboard.recentRuns.table.automation')}
+                        </th>
+                        <th className="py-2 pr-3 font-medium">
+                          {t('dashboard.recentRuns.table.status')}
+                        </th>
+                        <th className="py-2 pr-3 font-medium">
+                          {t('dashboard.recentRuns.table.duration')}
+                        </th>
+                        <th className="py-2 text-right font-medium">
+                          {t('dashboard.recentRuns.table.steps')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -738,9 +783,9 @@ export function DashboardPage(): React.JSX.Element {
         {confirmAutomation && (
           <>
             <DialogHeader onClose={() => setConfirmAutomation(null)}>
-              <DialogTitle>Otomasyonu çalıştır</DialogTitle>
+              <DialogTitle>{t('dashboard.runDialog.title')}</DialogTitle>
               <DialogDescription>
-                “{confirmAutomation.name}” çalıştırılsın mı? Adımlar hemen uygulanmaya başlayacak.
+                {t('dashboard.runDialog.description', { name: confirmAutomation.name })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -749,14 +794,14 @@ export function DashboardPage(): React.JSX.Element {
                 onClick={() => setConfirmAutomation(null)}
                 data-testid="confirm-run-cancel"
               >
-                İptal
+                {t('common.cancel')}
               </Button>
               <Button
                 onClick={() => void runAutomation(confirmAutomation)}
                 data-testid="confirm-run-approve"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                Çalıştır
+                {t('dashboard.actions.run')}
               </Button>
             </DialogFooter>
           </>
@@ -772,9 +817,9 @@ export function DashboardPage(): React.JSX.Element {
         {askEvent && (
           <>
             <DialogHeader>
-              <DialogTitle>{askEvent.title ?? 'Otomasyon onayı gerekiyor'}</DialogTitle>
+              <DialogTitle>{askEvent.title ?? t('dashboard.ask.title')}</DialogTitle>
               <DialogDescription>
-                {askEvent.message ?? 'Otomasyon devam etsin mi?'}
+                {askEvent.message ?? t('dashboard.ask.message')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -783,10 +828,10 @@ export function DashboardPage(): React.JSX.Element {
                 onClick={() => void answerAsk(false)}
                 data-testid="ask-cancel"
               >
-                {askEvent.cancelText ?? 'İptal'}
+                {askEvent.cancelText ?? t('common.cancel')}
               </Button>
               <Button onClick={() => void answerAsk(true)} data-testid="ask-confirm">
-                {askEvent.confirmText ?? 'Onayla'}
+                {askEvent.confirmText ?? t('dashboard.ask.confirm')}
               </Button>
             </DialogFooter>
           </>

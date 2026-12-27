@@ -35,3 +35,9 @@ nsis:
   createDesktopShortcut: always
   runAfterFinish: true
   deleteAppDataOnUninstall: false
+  multiLanguageInstaller: true
+  installerLanguages:
+    - en_US
+    - tr_TR
+  language: '2057' # varsayılan EN (en-GB); $LANGUAGE değeri registry'ye yazılır
+  include: build/installer.nsh

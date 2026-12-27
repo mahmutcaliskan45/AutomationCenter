@@ -86,6 +86,31 @@ describe('settings ipc — logLevel runtime uygulaması', () => {
     expect(getSetting(undefined, 'theme')).toBe('dark')
   })
 
+  it('language kaydedilince DB’ye yazılır ve sender’a settings:language-changed yayınlanır', () => {
+    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {})
+    const send = vi.fn()
+    const event = { sender: { send } }
+
+    const result = setSetting(event, 'language', 'en')
+
+    expect(result).toEqual({ ok: true })
+    expect(getSetting(undefined, 'language')).toBe('en')
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith(IPC.settingsLanguageChanged, { language: 'en' })
+    expect(infoSpy).toHaveBeenCalled()
+  })
+
+  it('geçersiz language reddedilir; yayın yapılmaz ve ayar yazılmaz', () => {
+    const send = vi.fn()
+    const event = { sender: { send } }
+
+    const result = setSetting(event, 'language', 'de') as SettingsSetResult
+
+    expect(result.ok).toBe(false)
+    expect(send).not.toHaveBeenCalled()
+    expect(getSetting(undefined, 'language')).toBeUndefined()
+  })
+
   it('logger.setLevel hata fırlatsa bile ayar kaydı başarılı döner ve hata loglanır', () => {
     const setLevelSpy = vi.spyOn(logger, 'setLevel').mockImplementationOnce(() => {
       throw new Error('logger patladı')

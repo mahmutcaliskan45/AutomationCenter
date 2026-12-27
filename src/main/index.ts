@@ -6,6 +6,7 @@ import icon from '../../resources/icon.png?asset'
 import { APP_ID, MAIN_WINDOW } from '../shared/constants'
 import type { SettingValues } from '../shared/schemas/settings'
 import { closeDb, getDb } from './db/client'
+import { resolveInitialLanguage } from './infra/installerLocale'
 import { logger } from './infra/logger'
 import { assertAllowed, configurePathGuard } from './infra/pathGuard'
 import { registerIpcHandlers } from './ipc/register'
@@ -84,6 +85,12 @@ app.whenReady().then(async () => {
     createAutomationRepo(db).seedTemplates(AUTOMATION_TEMPLATES)
 
     const settingsRepo = createSettingsRepo(db)
+
+    // Dil, pencere oluşturulmadan önce belirlenmeli: önce DB'deki kayıtlı değer,
+    // yoksa kurulumun yazdığı registry değeri, o da yoksa varsayılan (tr).
+    const { language, source } = await resolveInitialLanguage(settingsRepo)
+    logger.info(`[i18n] Dil ayarı belirlendi: ${language} (kaynak: ${source})`)
+
     if (settingsRepo.get<number>('trashRetentionDays') === undefined) {
       settingsRepo.set('trashRetentionDays', 14)
     }

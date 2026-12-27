@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { AutomationCenterApi, FilesProgress } from '../shared/types/api'
+import type { AutomationCenterApi, FilesProgress, Language } from '../shared/types/api'
 
 const api: AutomationCenterApi = {
   app: {
@@ -8,7 +8,13 @@ const api: AutomationCenterApi = {
   },
   settings: {
     get: (key) => ipcRenderer.invoke(IPC.settingsGet, key),
-    set: (key, value) => ipcRenderer.invoke(IPC.settingsSet, key, value)
+    set: (key, value) => ipcRenderer.invoke(IPC.settingsSet, key, value),
+    onLanguageChanged: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: { language: Language }): void =>
+        callback(payload.language)
+      ipcRenderer.on(IPC.settingsLanguageChanged, listener)
+      return () => ipcRenderer.removeListener(IPC.settingsLanguageChanged, listener)
+    }
   },
   safeRoots: {
     list: () => ipcRenderer.invoke(IPC.safeRootsList),

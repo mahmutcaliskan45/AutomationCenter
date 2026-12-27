@@ -1,3 +1,4 @@
+import type { Language } from '../schemas/settings'
 import type {
   ProfileAction,
   ProfileCheckResult,
@@ -54,6 +55,8 @@ import type {
   ScanOptions,
   SkipEntry
 } from '../schemas/fileOperations'
+
+export type { Language }
 
 export type {
   ProfileAction,
@@ -113,6 +116,7 @@ export type SettingsSetResult = { ok: true } | { ok: false; error: string }
 export interface SettingsApi {
   get: <T = unknown>(key: string) => Promise<T | undefined>
   set: (key: string, value: unknown) => Promise<SettingsSetResult>
+  onLanguageChanged: (callback: (language: Language) => void) => () => void
 }
 
 export interface SafeRoot {

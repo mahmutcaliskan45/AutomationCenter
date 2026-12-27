@@ -25,7 +25,7 @@ function registerSettingsGet(): void {
 }
 
 function registerSettingsSet(): void {
-  ipcMain.handle(IPC.settingsSet, (_event, key: unknown, value: unknown): SettingsSetResult => {
+  ipcMain.handle(IPC.settingsSet, (event, key: unknown, value: unknown): SettingsSetResult => {
     const parsedKey = settingKeySchema.safeParse(key)
     if (!parsedKey.success) {
       return { ok: false, error: 'Geçersiz ayar anahtarı' }
@@ -54,6 +54,17 @@ function registerSettingsSet(): void {
         logger.info('[settings:set] Günlük seviyesi güncellendi:', parsedValue.data)
       } catch (error) {
         log.error('[settings:set] Günlük seviyesi uygulanamadı:', error)
+      }
+    }
+
+    // language kaydedildiyse renderer'a haber ver; tüm pencereler anında güncellenir.
+    // Yayın başarısız olsa bile ayar DB'ye yazılmıştır, kayıt başarılı sayılır.
+    if (parsedKey.data === 'language') {
+      try {
+        event?.sender?.send(IPC.settingsLanguageChanged, { language: parsedValue.data })
+        logger.info('[settings:set] Dil değişikliği yayınlandı:', parsedValue.data)
+      } catch (error) {
+        log.error('[settings:set] Dil değişikliği yayınlanamadı:', error)
       }
     }
 

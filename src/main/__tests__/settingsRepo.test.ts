@@ -106,6 +106,47 @@ describe('settings Zod şeması', () => {
     expect(parsed.success).toBe(true)
   })
 
+  it('language anahtarı geçerlidir; varsayılanı tr, settingsSchema eksikse tr koyar', () => {
+    expect(settingKeySchema.safeParse('language').success).toBe(true)
+
+    const single = settingValueSchemas.language.safeParse(undefined)
+    expect(single.success).toBe(true)
+    if (single.success) expect(single.data).toBe('tr')
+
+    const parsed = settingsSchema.safeParse({
+      theme: 'dark',
+      trashRetentionDays: 30,
+      logLevel: 'info'
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) expect(parsed.data.language).toBe('tr')
+  })
+
+  it('language için tr ve en kabul edilir', () => {
+    const tr = settingValueSchemas.language.safeParse('tr')
+    const en = settingValueSchemas.language.safeParse('en')
+    expect(tr.success).toBe(true)
+    expect(en.success).toBe(true)
+    if (tr.success) expect(tr.data).toBe('tr')
+    if (en.success) expect(en.data).toBe('en')
+  })
+
+  it('geçersiz language değerlerini reddeder', () => {
+    expect(settingValueSchemas.language.safeParse('de').success).toBe(false)
+    expect(settingValueSchemas.language.safeParse('EN').success).toBe(false)
+    expect(settingValueSchemas.language.safeParse('tr-TR').success).toBe(false)
+    expect(settingValueSchemas.language.safeParse(1033).success).toBe(false)
+    expect(settingValueSchemas.language.safeParse(null).success).toBe(false)
+
+    const parsed = settingsSchema.safeParse({
+      theme: 'dark',
+      language: 'fr',
+      trashRetentionDays: 30,
+      logLevel: 'info'
+    })
+    expect(parsed.success).toBe(false)
+  })
+
   it('geçersiz değerleri reddeder', () => {
     expect(settingValueSchemas.theme.safeParse('mor').success).toBe(false)
     expect(settingValueSchemas.trashRetentionDays.safeParse(0).success).toBe(false)
