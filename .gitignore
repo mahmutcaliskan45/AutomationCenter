@@ -5,3 +5,18 @@ release
 .DS_Store
 .eslintcache
 *.log*
+
+# Yerel veritabaný, log, çöp, yedek
+*.db
+*.db-wal
+*.db-shm
+logs/
+trash/
+backups/
+
+# Ortam
+.env
+.env.local
+
+# Windows
+Thumbs.db
