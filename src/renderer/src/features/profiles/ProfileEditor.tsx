@@ -11,6 +11,7 @@ import {
 } from '@renderer/components/ui/dialog'
 import { Input } from '@renderer/components/ui/input'
 import { Select } from '@renderer/components/ui/select'
+import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation'
 import type { ProfileAction, WorkProfile, WorkProfileInput } from '../../../../shared/types/api'
 
 interface ProfileEditorProps {
@@ -37,18 +38,18 @@ function newAction(type: ActionType): ProfileAction {
   }
 }
 
-function actionTitle(type: ActionType): string {
+function actionTitle(type: ActionType, t: TranslateFn): string {
   switch (type) {
     case 'launchApp':
-      return 'Uygulama başlat'
+      return t('profiles.editor.action.launchApp.label')
     case 'openFolder':
-      return 'Klasör aç'
+      return t('profiles.editor.action.openFolder.label')
     case 'openDocument':
-      return 'Belge aç'
+      return t('profiles.editor.action.openDocument.label')
     case 'openUrl':
-      return 'URL aç'
+      return t('profiles.editor.action.openUrl.label')
     case 'openTerminal':
-      return 'Terminal aç'
+      return t('profiles.editor.action.openTerminal.label')
   }
 }
 
@@ -58,6 +59,7 @@ export function ProfileEditor({
   onClose,
   onSave
 }: ProfileEditorProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [name, setName] = useState(profile?.name ?? '')
   const [description, setDescription] = useState(profile?.description ?? '')
   const [actions, setActions] = useState<ProfileAction[]>(
@@ -122,7 +124,7 @@ export function ProfileEditor({
         actions
       })
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Profil kaydedilemedi')
+      setError(saveError instanceof Error ? saveError.message : t('profiles.editor.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -137,10 +139,10 @@ export function ProfileEditor({
     >
       <form onSubmit={submit} className="flex min-h-0 flex-col">
         <DialogHeader onClose={onClose} closeDisabled={busy}>
-          <DialogTitle>{profile ? 'Profili düzenle' : 'Yeni profil'}</DialogTitle>
-          <DialogDescription>
-            Çalışma alanını ve sırayla uygulanacak adımları belirleyin.
-          </DialogDescription>
+          <DialogTitle>
+            {profile ? t('profiles.editor.titleEdit') : t('profiles.editor.titleCreate')}
+          </DialogTitle>
+          <DialogDescription>{t('profiles.editor.description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-5">
           {error && (
@@ -153,60 +155,65 @@ export function ProfileEditor({
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm">
-              <span className="text-muted-foreground">Profil adı</span>
+              <span className="text-muted-foreground">{t('profiles.editor.nameLabel')}</span>
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
                 maxLength={120}
-                placeholder="Örn. Proje geliştirme"
+                placeholder={t('profiles.editor.namePlaceholder')}
               />
             </label>
             <label className="space-y-1.5 text-sm">
-              <span className="text-muted-foreground">Açıklama</span>
+              <span className="text-muted-foreground">{t('profiles.editor.descriptionLabel')}</span>
               <Input
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={500}
-                placeholder="İsteğe bağlı"
+                placeholder={t('profiles.editor.descriptionPlaceholder')}
               />
             </label>
           </div>
 
-          <section className="space-y-3" aria-label="Profil adımları">
+          <section className="space-y-3" aria-label={t('profiles.editor.stepsAria')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold">
-                  Adımlar <span className="text-muted-foreground">({actions.length})</span>
+                  {t('profiles.editor.stepsTitle')}{' '}
+                  <span className="text-muted-foreground">({actions.length})</span>
                 </h3>
-                <p className="text-xs text-muted-foreground">Adımlar sırayla çalıştırılır.</p>
+                <p className="text-xs text-muted-foreground">{t('profiles.editor.stepsHint')}</p>
               </div>
               <div className="flex gap-2">
                 <Select
-                  aria-label="Eklenecek adım türü"
+                  aria-label={t('profiles.editor.newStepTypeAria')}
                   value={newType}
                   onChange={(event) => setNewType(event.target.value as ActionType)}
                   className="w-44"
                 >
-                  <option value="launchApp">Uygulama başlat</option>
-                  <option value="openFolder">Klasör aç</option>
-                  <option value="openDocument">Belge aç</option>
-                  <option value="openUrl">URL aç</option>
-                  <option value="openTerminal">Terminal aç</option>
+                  <option value="launchApp">{t('profiles.editor.action.launchApp.label')}</option>
+                  <option value="openFolder">{t('profiles.editor.action.openFolder.label')}</option>
+                  <option value="openDocument">
+                    {t('profiles.editor.action.openDocument.label')}
+                  </option>
+                  <option value="openUrl">{t('profiles.editor.action.openUrl.label')}</option>
+                  <option value="openTerminal">
+                    {t('profiles.editor.action.openTerminal.label')}
+                  </option>
                 </Select>
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={() => setActions((current) => [...current, newAction(newType)])}
                 >
-                  <Plus aria-hidden="true" /> Adım ekle
+                  <Plus aria-hidden="true" /> {t('profiles.editor.addStep')}
                 </Button>
               </div>
             </div>
 
             {actions.length === 0 && (
               <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-                Henüz adım yok. Yukarıdan bir adım ekleyin.
+                {t('profiles.editor.emptySteps')}
               </p>
             )}
             <div className="space-y-3">
@@ -220,15 +227,15 @@ export function ProfileEditor({
                       <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-xs font-medium text-primary">
                         {index + 1}
                       </span>
-                      <span className="text-sm font-medium">{actionTitle(action.type)}</span>
+                      <span className="text-sm font-medium">{actionTitle(action.type, t)}</span>
                     </div>
                     <div className="flex gap-1">
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Adımı yukarı taşı"
-                        title="Yukarı"
+                        aria-label={t('profiles.editor.moveUpAria')}
+                        title={t('profiles.editor.moveUp')}
                         disabled={index === 0}
                         onClick={() => moveAction(index, -1)}
                       >
@@ -238,8 +245,8 @@ export function ProfileEditor({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Adımı aşağı taşı"
-                        title="Aşağı"
+                        aria-label={t('profiles.editor.moveDownAria')}
+                        title={t('profiles.editor.moveDown')}
                         disabled={index === actions.length - 1}
                         onClick={() => moveAction(index, 1)}
                       >
@@ -249,8 +256,8 @@ export function ProfileEditor({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Adımı sil"
-                        title="Adımı sil"
+                        aria-label={t('profiles.editor.removeAria')}
+                        title={t('profiles.editor.remove')}
                         onClick={() =>
                           setActions((current) =>
                             current.filter((_, actionIndex) => actionIndex !== index)
@@ -263,32 +270,44 @@ export function ProfileEditor({
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-1.5 text-sm">
-                      <span className="text-muted-foreground">Adım türü</span>
+                      <span className="text-muted-foreground">
+                        {t('profiles.editor.stepTypeLabel')}
+                      </span>
                       <Select
                         value={action.type}
                         onChange={(event) => changeType(index, event.target.value as ActionType)}
                       >
-                        <option value="launchApp">Uygulama başlat</option>
-                        <option value="openFolder">Klasör aç</option>
-                        <option value="openDocument">Belge aç</option>
-                        <option value="openUrl">URL aç</option>
-                        <option value="openTerminal">Terminal aç</option>
+                        <option value="launchApp">
+                          {t('profiles.editor.action.launchApp.label')}
+                        </option>
+                        <option value="openFolder">
+                          {t('profiles.editor.action.openFolder.label')}
+                        </option>
+                        <option value="openDocument">
+                          {t('profiles.editor.action.openDocument.label')}
+                        </option>
+                        <option value="openUrl">{t('profiles.editor.action.openUrl.label')}</option>
+                        <option value="openTerminal">
+                          {t('profiles.editor.action.openTerminal.label')}
+                        </option>
                       </Select>
                     </label>
                     {action.type === 'launchApp' && (
                       <>
                         <label className="space-y-1.5 text-sm">
-                          <span className="text-muted-foreground">Uygulama adı</span>
+                          <span className="text-muted-foreground">
+                            {t('profiles.editor.appNameLabel')}
+                          </span>
                           <Input
                             value={action.name}
                             onChange={(event) => updateAction(index, { name: event.target.value })}
-                            placeholder="code veya uygulama adı"
+                            placeholder={t('profiles.editor.appNamePlaceholder')}
                             required
                           />
                         </label>
                         <div className="space-y-1.5 text-sm sm:col-span-2">
                           <label className="text-muted-foreground">
-                            Uygulama yolu (isteğe bağlı)
+                            {t('profiles.editor.appPathLabel')}
                           </label>
                           <div className="flex gap-2">
                             <Input
@@ -296,20 +315,20 @@ export function ProfileEditor({
                               onChange={(event) =>
                                 updateAction(index, { path: event.target.value || undefined })
                               }
-                              placeholder="Boşsa uygulama adıyla aranır"
+                              placeholder={t('profiles.editor.appPathPlaceholder')}
                             />
                             <Button
                               type="button"
                               variant="outline"
                               onClick={() => void pickPath(index, 'app')}
                             >
-                              <FolderOpen /> Seç
+                              <FolderOpen /> {t('profiles.editor.pick')}
                             </Button>
                           </div>
                         </div>
                         <label className="space-y-1.5 text-sm sm:col-span-2">
                           <span className="text-muted-foreground">
-                            Argümanlar (her satır bir argüman)
+                            {t('profiles.editor.argsLabel')}
                           </span>
                           <textarea
                             className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -321,7 +340,7 @@ export function ProfileEditor({
                                   : undefined
                               })
                             }
-                            placeholder="--new-window"
+                            placeholder={t('profiles.editor.argsPlaceholder')}
                           />
                         </label>
                       </>
@@ -329,13 +348,15 @@ export function ProfileEditor({
                     {(action.type === 'openFolder' || action.type === 'openDocument') && (
                       <div className="space-y-1.5 text-sm sm:col-span-2">
                         <label className="text-muted-foreground">
-                          {action.type === 'openFolder' ? 'Klasör yolu' : 'Belge yolu'}
+                          {action.type === 'openFolder'
+                            ? t('profiles.editor.folderPathLabel')
+                            : t('profiles.editor.documentPathLabel')}
                         </label>
                         <div className="flex gap-2">
                           <Input
                             value={action.path}
                             onChange={(event) => updateAction(index, { path: event.target.value })}
-                            placeholder="Tam yol"
+                            placeholder={t('profiles.editor.pathPlaceholder')}
                             required
                           />
                           <Button
@@ -348,19 +369,21 @@ export function ProfileEditor({
                               )
                             }
                           >
-                            <FolderOpen /> Seç
+                            <FolderOpen /> {t('profiles.editor.pick')}
                           </Button>
                         </div>
                       </div>
                     )}
                     {action.type === 'openUrl' && (
                       <label className="space-y-1.5 text-sm sm:col-span-2">
-                        <span className="text-muted-foreground">Web adresi (http/https)</span>
+                        <span className="text-muted-foreground">
+                          {t('profiles.editor.urlLabel')}
+                        </span>
                         <Input
                           type="text"
                           value={action.url}
                           onChange={(event) => updateAction(index, { url: event.target.value })}
-                          placeholder="https://example.com"
+                          placeholder={t('profiles.editor.urlPlaceholder')}
                           required
                         />
                       </label>
@@ -368,7 +391,7 @@ export function ProfileEditor({
                     {action.type === 'openTerminal' && (
                       <div className="space-y-1.5 text-sm sm:col-span-2">
                         <label className="text-muted-foreground">
-                          Başlangıç klasörü (isteğe bağlı)
+                          {t('profiles.editor.cwdLabel')}
                         </label>
                         <div className="flex gap-2">
                           <Input
@@ -376,14 +399,14 @@ export function ProfileEditor({
                             onChange={(event) =>
                               updateAction(index, { cwd: event.target.value || undefined })
                             }
-                            placeholder="Varsayılan klasör"
+                            placeholder={t('profiles.editor.cwdPlaceholder')}
                           />
                           <Button
                             type="button"
                             variant="outline"
                             onClick={() => void pickPath(index, 'folder')}
                           >
-                            <FolderOpen /> Seç
+                            <FolderOpen /> {t('profiles.editor.pick')}
                           </Button>
                         </div>
                       </div>
@@ -396,10 +419,10 @@ export function ProfileEditor({
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-            İptal
+            {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Kaydediliyor…' : 'Kaydet'}
+            {busy ? t('profiles.editor.saving') : t('common.save')}
           </Button>
         </DialogFooter>
       </form>

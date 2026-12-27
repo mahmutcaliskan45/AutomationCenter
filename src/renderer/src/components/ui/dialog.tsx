@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 import { cn } from '@renderer/lib/utils'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 
 interface DialogProps {
   open: boolean
@@ -69,6 +70,7 @@ function DialogHeader({
   closeDisabled = false,
   ...props
 }: DialogHeaderProps): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div
       data-slot="dialog-header"
@@ -86,8 +88,8 @@ function DialogHeader({
           data-testid="dialog-close-button"
           onClick={onClose}
           disabled={closeDisabled}
-          aria-label="Pencereyi kapat"
-          title="Kapat (Esc)"
+          aria-label={t('common.dialog.close')}
+          title={t('common.dialog.closeTitle')}
           className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
         >
           <X className="h-4 w-4" aria-hidden="true" />

@@ -19,7 +19,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/u
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
 import { Select } from '@renderer/components/ui/select'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { parsePageRanges } from '../../../../shared/schemas/pdf'
+import type { I18nKey } from '../../../../shared/i18n'
 import type { PdfInspection, PdfOperationResult } from '../../../../shared/schemas/pdf'
 
 type ToolKey =
@@ -34,17 +36,17 @@ type ToolKey =
   | 'createDocx'
   | 'extractDocxText'
 
-const tools: Array<{ key: ToolKey; label: string; icon: typeof FileText }> = [
-  { key: 'merge', label: 'Birleştir', icon: Combine },
-  { key: 'split', label: 'Böl', icon: Scissors },
-  { key: 'extractPages', label: 'Sayfa Çıkar', icon: FileText },
-  { key: 'reorder', label: 'Sırala', icon: ListOrdered },
-  { key: 'rotate', label: 'Döndür', icon: RotateCw },
-  { key: 'compress', label: 'Sıkıştır', icon: Minimize2 },
-  { key: 'images', label: 'Görsellerden PDF', icon: ImagePlus },
-  { key: 'extractText', label: 'Metin Çıkar', icon: TextCursorInput },
-  { key: 'createDocx', label: 'Word Oluştur', icon: FilePlus2 },
-  { key: 'extractDocxText', label: "Word'den Metin", icon: FileText }
+const tools: Array<{ key: ToolKey; labelKey: I18nKey; icon: typeof FileText }> = [
+  { key: 'merge', labelKey: 'pdf.tools.merge.title', icon: Combine },
+  { key: 'split', labelKey: 'pdf.tools.split.title', icon: Scissors },
+  { key: 'extractPages', labelKey: 'pdf.tools.extractPages.title', icon: FileText },
+  { key: 'reorder', labelKey: 'pdf.tools.reorder.title', icon: ListOrdered },
+  { key: 'rotate', labelKey: 'pdf.tools.rotate.title', icon: RotateCw },
+  { key: 'compress', labelKey: 'pdf.tools.compress.title', icon: Minimize2 },
+  { key: 'images', labelKey: 'pdf.tools.images.title', icon: ImagePlus },
+  { key: 'extractText', labelKey: 'pdf.tools.extractText.title', icon: TextCursorInput },
+  { key: 'createDocx', labelKey: 'pdf.tools.createDocx.title', icon: FilePlus2 },
+  { key: 'extractDocxText', labelKey: 'pdf.tools.extractDocxText.title', icon: FileText }
 ]
 
 function formatBytes(bytes?: number): string {
@@ -59,6 +61,7 @@ function pathName(path: string): string {
 }
 
 export function PdfPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [activeTool, setActiveTool] = useState<ToolKey>('merge')
   const [input, setInput] = useState('')
   const [inputs, setInputs] = useState<string[]>([])
@@ -80,6 +83,7 @@ export function PdfPage(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
 
   const selectedTool = tools.find((tool) => tool.key === activeTool) ?? tools[0]
+  const selectedToolLabel = t(selectedTool.labelKey)
   const usesPdfInput = !['images', 'createDocx', 'extractDocxText'].includes(activeTool)
   const inputPaths =
     activeTool === 'merge' ? inputs : activeTool === 'images' ? images : input ? [input] : []
@@ -94,7 +98,7 @@ export function PdfPage(): React.JSX.Element {
             .filter(Boolean)
         : [rangesText]
     if (activeTool === 'split' && expressions.length === 0) {
-      return { pages: [], error: 'En az bir sayfa aralığı girin' }
+      return { pages: [], error: t('pdf.error.rangeRequired') }
     }
     try {
       const pages = expressions.flatMap((expression) => parsePageRanges(expression))
@@ -102,10 +106,10 @@ export function PdfPage(): React.JSX.Element {
     } catch (rangeError) {
       return {
         pages: [] as number[],
-        error: rangeError instanceof Error ? rangeError.message : 'Geçersiz aralık'
+        error: rangeError instanceof Error ? rangeError.message : t('pdf.error.invalidRange')
       }
     }
-  }, [activeTool, rangesText])
+  }, [activeTool, rangesText, t])
 
   function clearFeedback(): void {
     setError('')
@@ -136,7 +140,7 @@ export function PdfPage(): React.JSX.Element {
     if (!response.ok) return setError(response.error)
     const selected = response.data?.find((path) => path.toLowerCase().endsWith('.docx'))
     if (selected) setInput(selected)
-    else if (response.data?.length) setError('DOCX dosyası seçilmedi')
+    else if (response.data?.length) setError(t('pdf.error.docxNotSelected'))
   }
 
   async function pickOutput(defaultName: string): Promise<void> {
@@ -167,24 +171,21 @@ export function PdfPage(): React.JSX.Element {
     setBusy(true)
     try {
       if (usesPdfInput) {
-        if (!inputPaths.length) throw new Error('Önce PDF dosyası seçin')
+        if (!inputPaths.length) throw new Error(t('pdf.error.needPdf'))
         await inspectPdf(inputPaths)
       }
-      if (
-        overwrite &&
-        !window.confirm('Hedef dosya mevcutsa üzerine yazılmasına izin verilsin mi?')
-      ) {
-        throw new Error('Üzerine yazma onayı verilmedi')
+      if (overwrite && !window.confirm(t('pdf.error.confirmOverwrite'))) {
+        throw new Error(t('pdf.error.overwriteNotConfirmed'))
       }
 
       let response
       switch (activeTool) {
         case 'merge':
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           response = await window.api.pdf.merge({ inputs, outputPath, overwrite })
           break
         case 'split':
-          if (!outputDir) throw new Error('Çıktı klasörü seçin')
+          if (!outputDir) throw new Error(t('pdf.error.chooseOutputFolder'))
           if (splitMode === 'ranges' && parsedRanges.error) throw new Error(parsedRanges.error)
           response = await window.api.pdf.split({
             input,
@@ -202,7 +203,7 @@ export function PdfPage(): React.JSX.Element {
           })
           break
         case 'extractPages':
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           if (parsedRanges.error) throw new Error(parsedRanges.error)
           response = await window.api.pdf.extractPages({
             input,
@@ -212,13 +213,13 @@ export function PdfPage(): React.JSX.Element {
           })
           break
         case 'reorder': {
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           const order = orderText.split(',').map((page) => Number(page.trim()))
           response = await window.api.pdf.reorderPages({ input, order, outputPath, overwrite })
           break
         }
         case 'rotate':
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           if (parsedRanges.error) throw new Error(parsedRanges.error)
           response = await window.api.pdf.rotatePages({
             input,
@@ -229,12 +230,12 @@ export function PdfPage(): React.JSX.Element {
           })
           break
         case 'compress':
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           response = await window.api.pdf.compress({ input, outputPath, overwrite })
           break
         case 'images':
-          if (!images.length) throw new Error('Önce PNG/JPG görsellerini seçin')
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!images.length) throw new Error(t('pdf.error.chooseImages'))
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           response = await window.api.pdf.imagesToPdf({ images, outputPath, pageSize })
           break
         case 'extractText':
@@ -244,7 +245,7 @@ export function PdfPage(): React.JSX.Element {
           })
           break
         case 'createDocx':
-          if (!outputPath) throw new Error('Çıktı dosyası seçin')
+          if (!outputPath) throw new Error(t('pdf.error.chooseOutputFile'))
           response = await window.api.pdf.createDocx({
             outputPath,
             title: title || undefined,
@@ -252,18 +253,18 @@ export function PdfPage(): React.JSX.Element {
           })
           break
         case 'extractDocxText':
-          if (!input) throw new Error('Önce DOCX dosyası seçin')
+          if (!input) throw new Error(t('pdf.error.chooseDocx'))
           response = await window.api.pdf.extractDocxText({
             input,
             outputPath: outputPath || undefined
           })
           break
       }
-      if (!response) throw new Error('İşlem başlatılamadı')
+      if (!response) throw new Error(t('pdf.error.notStarted'))
       if (!response.ok) throw new Error(response.error)
       setResult(response.data)
     } catch (operationError) {
-      setError(operationError instanceof Error ? operationError.message : 'İşlem başarısız oldu')
+      setError(operationError instanceof Error ? operationError.message : t('pdf.error.failed'))
     } finally {
       setBusy(false)
     }
@@ -289,20 +290,17 @@ export function PdfPage(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">PDF ve Belge Araçları</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          PDF ve DOCX dosyalarını çevrimdışı işleyin. Orijinal dosyalar değiştirilmez; her işlem
-          yeni çıktı üretir.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('pdf.page.title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('pdf.page.description')}</p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
         <Card className="h-fit">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Araçlar</CardTitle>
+            <CardTitle className="text-sm">{t('pdf.tools.heading')}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-1 p-2 pt-0">
-            {tools.map(({ key, label, icon: Icon }) => (
+            {tools.map(({ key, labelKey, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
@@ -314,7 +312,7 @@ export function PdfPage(): React.JSX.Element {
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </CardContent>
@@ -325,54 +323,54 @@ export function PdfPage(): React.JSX.Element {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <selectedTool.icon className="h-4 w-4" aria-hidden="true" />
-                {selectedTool.label}
+                {selectedToolLabel}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
               {activeTool === 'merge' && (
                 <FilePicker
-                  label="PDF dosyaları"
+                  label={t('pdf.fields.pdfFiles')}
                   files={inputs}
                   onPick={() => void pickPdf(true)}
                 />
               )}
               {['images'].includes(activeTool) && (
                 <FilePicker
-                  label="PNG/JPG görselleri"
+                  label={t('pdf.fields.images')}
                   files={images}
                   onPick={() => void pickImageFiles()}
                 />
               )}
               {activeTool === 'createDocx' && (
                 <>
-                  <Field label="Başlık (isteğe bağlı)">
+                  <Field label={t('pdf.fields.title.label')}>
                     <Input
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
-                      placeholder="Belge başlığı"
+                      placeholder={t('pdf.fields.title.placeholder')}
                     />
                   </Field>
-                  <Field label="Paragraflar (her satır ayrı paragraf)">
+                  <Field label={t('pdf.fields.paragraphs.label')}>
                     <textarea
                       value={paragraphsText}
                       onChange={(event) => setParagraphsText(event.target.value)}
                       rows={7}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      placeholder="İlk paragraf&#10;İkinci paragraf"
+                      placeholder={t('pdf.fields.paragraphs.placeholder')}
                     />
                   </Field>
                 </>
               )}
               {activeTool === 'extractDocxText' && (
                 <FilePicker
-                  label="DOCX belgesi"
+                  label={t('pdf.fields.docxDocument')}
                   files={input ? [input] : []}
                   onPick={() => void pickDocx()}
                 />
               )}
               {usesPdfInput && activeTool !== 'merge' && activeTool !== 'images' && (
                 <FilePicker
-                  label="PDF dosyası"
+                  label={t('pdf.fields.pdfFile')}
                   files={input ? [input] : []}
                   onPick={() => void pickPdf(false)}
                 />
@@ -380,15 +378,15 @@ export function PdfPage(): React.JSX.Element {
 
               {activeTool === 'split' && (
                 <>
-                  <Field label="Bölme yöntemi">
+                  <Field label={t('pdf.fields.splitMode.label')}>
                     <Select
                       value={splitMode}
                       onChange={(event) =>
                         setSplitMode(event.target.value as 'ranges' | 'everyPage')
                       }
                     >
-                      <option value="ranges">Sayfa aralıklarına göre</option>
-                      <option value="everyPage">Her sayfa ayrı PDF</option>
+                      <option value="ranges">{t('pdf.fields.splitMode.ranges')}</option>
+                      <option value="everyPage">{t('pdf.fields.splitMode.everyPage')}</option>
                     </Select>
                   </Field>
                   {splitMode === 'ranges' && (
@@ -399,19 +397,19 @@ export function PdfPage(): React.JSX.Element {
                       multiline
                     />
                   )}
-                  <Field label="Dosya adı öneki">
+                  <Field label={t('pdf.fields.prefix.label')}>
                     <Input
                       value={prefix}
                       onChange={(event) => setPrefix(event.target.value)}
-                      placeholder="bolum"
+                      placeholder={t('pdf.fields.prefix.placeholder')}
                     />
                   </Field>
                   <PathField
-                    label="Çıktı klasörü"
+                    label={t('pdf.fields.outputDir.label')}
                     value={outputDir}
                     onChange={setOutputDir}
                     onPick={() => void pickOutputFolder()}
-                    buttonLabel="Klasör seç"
+                    buttonLabel={t('pdf.fields.outputDir.button')}
                   />
                 </>
               )}
@@ -423,19 +421,19 @@ export function PdfPage(): React.JSX.Element {
                 />
               )}
               {activeTool === 'reorder' && (
-                <Field label="Yeni sıra (sayfa numaralarını virgülle ayırın)">
+                <Field label={t('pdf.fields.reorder.label')}>
                   <Input
                     value={orderText}
                     onChange={(event) => setOrderText(event.target.value)}
                     placeholder="3, 1, 2"
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Tüm sayfalar bir kez kullanılmalı; ör. 3, 1, 2.
+                    {t('pdf.fields.reorder.help')}
                   </p>
                 </Field>
               )}
               {activeTool === 'rotate' && (
-                <Field label="Döndürme açısı">
+                <Field label={t('pdf.fields.rotate.label')}>
                   <Select
                     value={degrees}
                     onChange={(event) => setDegrees(event.target.value as '90' | '180' | '270')}
@@ -447,12 +445,12 @@ export function PdfPage(): React.JSX.Element {
                 </Field>
               )}
               {activeTool === 'images' && (
-                <Field label="Sayfa boyutu">
+                <Field label={t('pdf.fields.pageSize.label')}>
                   <Select
                     value={pageSize}
                     onChange={(event) => setPageSize(event.target.value as 'fit' | 'a4' | 'letter')}
                   >
-                    <option value="fit">Görsele uydur</option>
+                    <option value="fit">{t('pdf.fields.pageSize.fit')}</option>
                     <option value="a4">A4</option>
                     <option value="letter">Letter</option>
                   </Select>
@@ -462,20 +460,20 @@ export function PdfPage(): React.JSX.Element {
                 activeTool !== 'extractText' &&
                 activeTool !== 'extractDocxText' && (
                   <PathField
-                    label="Çıktı dosyası"
+                    label={t('pdf.fields.outputFile.label')}
                     value={outputPath}
                     onChange={setOutputPath}
                     onPick={() => void pickOutput(defaultOutputName)}
-                    buttonLabel="Dosya seç"
+                    buttonLabel={t('pdf.fields.outputFile.button')}
                   />
                 )}
               {['extractText', 'extractDocxText'].includes(activeTool) && (
                 <PathField
-                  label="Metin çıktısı (isteğe bağlı; boş bırakılırsa ekranda gösterilir)"
+                  label={t('pdf.fields.textOutput.label')}
                   value={outputPath}
                   onChange={setOutputPath}
                   onPick={() => void pickOutput('metin.txt')}
-                  buttonLabel="Kaydet"
+                  buttonLabel={t('pdf.fields.textOutput.button')}
                 />
               )}
               {activeTool !== 'images' &&
@@ -487,21 +485,23 @@ export function PdfPage(): React.JSX.Element {
                       checked={overwrite}
                       onChange={(event) => setOverwrite(event.target.checked)}
                     />
-                    Hedef varsa üzerine yaz (çalıştırırken ayrıca onay sorulur)
+                    {t('pdf.fields.overwrite')}
                   </label>
                 )}
               <div className="flex flex-wrap items-center gap-3">
                 <Button onClick={() => void execute()} disabled={busy}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {busy ? 'İşleniyor…' : `${selectedTool.label} işlemini başlat`}
+                  {busy
+                    ? t('pdf.actions.running')
+                    : t('pdf.actions.run', { tool: selectedToolLabel })}
                 </Button>
                 {inspections.length > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    Ön inceleme:{' '}
+                    {t('pdf.inspect.label')}{' '}
                     {inspections
                       .map(
                         (item) =>
-                          `${item.pageCount} sayfa · ${formatBytes(item.size)}${item.encrypted ? ' · şifreli' : ''}`
+                          `${t('pdf.inspect.pages', { count: item.pageCount })} · ${formatBytes(item.size)}${item.encrypted ? ` · ${t('pdf.inspect.encrypted')}` : ''}`
                       )
                       .join(' / ')}
                   </span>
@@ -550,18 +550,19 @@ function FilePicker({
   files: string[]
   onPick: () => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div className="space-y-2">
       <span className="text-sm font-medium">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={onPick}>
           <FolderOpen className="h-4 w-4" />
-          Dosya seç
+          {t('pdf.picker.button')}
         </Button>
         {files.length ? (
           <span className="text-xs text-muted-foreground">{files.map(pathName).join(' · ')}</span>
         ) : (
-          <span className="text-xs text-muted-foreground">Dosya seçilmedi</span>
+          <span className="text-xs text-muted-foreground">{t('pdf.picker.empty')}</span>
         )}
       </div>
     </div>
@@ -581,13 +582,14 @@ function PathField({
   onPick: () => void
   buttonLabel: string
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <Field label={label}>
       <div className="flex gap-2">
         <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Tam çıktı yolu"
+          placeholder={t('pdf.fields.pathPlaceholder')}
         />
         <Button type="button" variant="outline" onClick={onPick} className="shrink-0">
           {buttonLabel}
@@ -608,14 +610,9 @@ function RangeField({
   error: string
   multiline?: boolean
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
-    <Field
-      label={
-        multiline
-          ? 'Sayfa aralıkları (her satır ayrı çıktı; biçim: 1-3 veya 5)'
-          : 'Sayfalar (ör. 1-3,5)'
-      }
-    >
+    <Field label={multiline ? t('pdf.ranges.labelMulti') : t('pdf.ranges.labelSingle')}>
       {multiline ? (
         <textarea
           value={value}
@@ -634,8 +631,9 @@ function RangeField({
         <span className="block text-xs text-destructive">{error}</span>
       ) : (
         <span className="block text-xs text-emerald-500">
-          Aralık biçimi geçerli ({new Set(parsePageRanges(value.split(/\r?\n/)[0] || '1')).size}{' '}
-          sayfa)
+          {t('pdf.ranges.valid', {
+            count: new Set(parsePageRanges(value.split(/\r?\n/)[0] || '1')).size
+          })}
         </span>
       )}
     </Field>
@@ -643,6 +641,7 @@ function RangeField({
 }
 
 function ResultCard({ result }: { result: PdfOperationResult }): React.JSX.Element {
+  const { t } = useTranslation()
   const outputs = result.outputPaths ?? (result.outputPath ? [result.outputPath] : [])
   const isCompression = result.operations.some((operation) => operation.opType === 'pdf_compress')
   const compression =
@@ -656,13 +655,15 @@ function ResultCard({ result }: { result: PdfOperationResult }): React.JSX.Eleme
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-sm">
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          İşlem tamamlandı
+          {t('pdf.result.title')}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {outputs.length > 0 && (
           <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Çıktı</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              {t('pdf.result.output')}
+            </p>
             {outputs.map((path) => (
               <p key={path} className="break-all">
                 {path}
@@ -671,31 +672,40 @@ function ResultCard({ result }: { result: PdfOperationResult }): React.JSX.Eleme
           </div>
         )}
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          {result.pageCount !== undefined && <span>Sayfa: {result.pageCount}</span>}
-          {result.sizeBefore !== undefined && <span>Önce: {formatBytes(result.sizeBefore)}</span>}
-          {result.sizeAfter !== undefined && <span>Sonra: {formatBytes(result.sizeAfter)}</span>}
-          {compression !== null && <span>Sıkıştırma farkı: {compression}%</span>}
-          {result.textLength !== undefined && <span>Metin: {result.textLength} karakter</span>}
+          {result.pageCount !== undefined && (
+            <span>{t('pdf.result.pages', { count: result.pageCount })}</span>
+          )}
+          {result.sizeBefore !== undefined && (
+            <span>{t('pdf.result.before', { size: formatBytes(result.sizeBefore) })}</span>
+          )}
+          {result.sizeAfter !== undefined && (
+            <span>{t('pdf.result.after', { size: formatBytes(result.sizeAfter) })}</span>
+          )}
+          {compression !== null && (
+            <span>{t('pdf.result.compression', { percent: compression })}</span>
+          )}
+          {result.textLength !== undefined && (
+            <span>{t('pdf.result.textLength', { count: result.textLength })}</span>
+          )}
         </div>
         {result.text !== undefined && (
           <textarea
             readOnly
             value={result.text}
             rows={10}
-            aria-label="Çıkarılan metin"
+            aria-label={t('pdf.result.extractedTextAria')}
             className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
           />
         )}
         {result.operations.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            İşlem geçmişine {result.operations.length} kayıt eklendi.
+            {t('pdf.result.historyAdded', { count: result.operations.length })}
           </p>
         )}
         {isCompression && result.sizeBefore !== undefined && result.sizeAfter !== undefined && (
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <AlertTriangle className="h-3 w-3" />
-            Temel sıkıştırma yalnızca PDF nesneleri ve metadata üzerinde çalışır; görseller yeniden
-            örneklenmez.
+            {t('pdf.result.compressNote')}
           </p>
         )}
       </CardContent>

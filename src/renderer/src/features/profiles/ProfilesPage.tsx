@@ -30,6 +30,7 @@ import {
   DialogTitle
 } from '@renderer/components/ui/dialog'
 import { Badge } from '@renderer/components/ui/badge'
+import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation'
 import type {
   ProfileAction,
   ProfileCheckResult,
@@ -41,7 +42,7 @@ import { ProfileEditor } from './ProfileEditor'
 
 type BusyAction = string | null
 
-function actionSummary(action: ProfileAction): string {
+function actionSummary(action: ProfileAction, t: TranslateFn): string {
   switch (action.type) {
     case 'launchApp':
       return action.name
@@ -52,7 +53,7 @@ function actionSummary(action: ProfileAction): string {
     case 'openUrl':
       return action.url
     case 'openTerminal':
-      return action.cwd || 'Varsayılan klasör'
+      return action.cwd || t('profiles.actionSummary.defaultCwd')
   }
 }
 
@@ -65,6 +66,7 @@ function ActionIcon({ type }: { type: ProfileAction['type'] }): React.JSX.Elemen
 }
 
 export function ProfilesPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [profiles, setProfiles] = useState<WorkProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<BusyAction>(null)
@@ -95,11 +97,11 @@ export function ProfilesPage(): React.JSX.Element {
       }
       setProfiles(result.data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Profiller yüklenemedi')
+      setError(loadError instanceof Error ? loadError.message : t('profiles.error.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void Promise.resolve().then(refresh)
@@ -136,7 +138,7 @@ export function ProfilesPage(): React.JSX.Element {
       }
       setCheckReport({ profile, result: result.data })
     } catch (checkError) {
-      setError(checkError instanceof Error ? checkError.message : 'Profil kontrol edilemedi')
+      setError(checkError instanceof Error ? checkError.message : t('profiles.error.checkFailed'))
     } finally {
       setBusy(null)
     }
@@ -153,7 +155,7 @@ export function ProfilesPage(): React.JSX.Element {
       }
       setRunReport({ profile, result: result.data })
     } catch (runError) {
-      setError(runError instanceof Error ? runError.message : 'Profil çalıştırılamadı')
+      setError(runError instanceof Error ? runError.message : t('profiles.error.runFailed'))
     } finally {
       setBusy(null)
     }
@@ -178,7 +180,7 @@ export function ProfilesPage(): React.JSX.Element {
       }
       await executeRun(profile, false)
     } catch (runError) {
-      setError(runError instanceof Error ? runError.message : 'Profil kontrol edilemedi')
+      setError(runError instanceof Error ? runError.message : t('profiles.error.checkFailed'))
     } finally {
       setBusy(null)
     }
@@ -196,7 +198,9 @@ export function ProfilesPage(): React.JSX.Element {
       setDeleteTarget(null)
       await refresh()
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Profil silinemedi')
+      setError(
+        deleteError instanceof Error ? deleteError.message : t('profiles.error.deleteFailed')
+      )
     } finally {
       setBusy(null)
     }
@@ -206,27 +210,25 @@ export function ProfilesPage(): React.JSX.Element {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Çalışma Alanları</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Uygulama, klasör, belge ve web sayfalarını tek tıkla hazırlayın.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('profiles.page.title')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('profiles.page.description')}</p>
         </div>
         <Button onClick={openCreate}>
-          <Plus aria-hidden="true" /> Yeni Profil
+          <Plus aria-hidden="true" /> {t('profiles.page.new')}
         </Button>
       </div>
 
       {error && (
         <Alert variant="destructive">
           <CircleAlert aria-hidden="true" />
-          <AlertTitle>İşlem tamamlanamadı</AlertTitle>
+          <AlertTitle>{t('profiles.page.errorTitle')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Profiller yükleniyor…
+          <Loader2 className="size-4 animate-spin" /> {t('profiles.loading')}
         </div>
       ) : profiles.length === 0 ? (
         <Card className="border-dashed">
@@ -235,13 +237,13 @@ export function ProfilesPage(): React.JSX.Element {
               <AppWindow className="size-6" />
             </div>
             <div>
-              <h2 className="font-medium">Henüz çalışma profili yok</h2>
+              <h2 className="font-medium">{t('profiles.empty.title')}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                İhtiyacınız olan uygulama ve klasörleri bir profile ekleyin.
+                {t('profiles.empty.description')}
               </p>
             </div>
             <Button variant="secondary" onClick={openCreate}>
-              <Plus aria-hidden="true" /> İlk profili oluştur
+              <Plus aria-hidden="true" /> {t('profiles.empty.action')}
             </Button>
           </CardContent>
         </Card>
@@ -254,10 +256,12 @@ export function ProfilesPage(): React.JSX.Element {
                   <div className="min-w-0">
                     <CardTitle className="truncate">{profile.name}</CardTitle>
                     <CardDescription className="mt-1 line-clamp-2">
-                      {profile.description || 'Açıklama eklenmedi'}
+                      {profile.description || t('profiles.card.noDescription')}
                     </CardDescription>
                   </div>
-                  <Badge variant="secondary">{profile.actions.length} adım</Badge>
+                  <Badge variant="secondary">
+                    {t('profiles.card.stepCount', { count: profile.actions.length })}
+                  </Badge>
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">
@@ -272,12 +276,12 @@ export function ProfilesPage(): React.JSX.Element {
                           {index + 1}
                         </span>
                         <ActionIcon type={action.type} />
-                        <span className="truncate">{actionSummary(action)}</span>
+                        <span className="truncate">{actionSummary(action, t)}</span>
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Çalıştırılacak adım yok.</p>
+                  <p className="text-sm text-muted-foreground">{t('profiles.card.noActions')}</p>
                 )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                   <div className="flex gap-2">
@@ -287,22 +291,22 @@ export function ProfilesPage(): React.JSX.Element {
                       disabled={busy !== null}
                       onClick={() => void handleCheck(profile)}
                     >
-                      <ClipboardCheck aria-hidden="true" /> Kontrol Et
+                      <ClipboardCheck aria-hidden="true" /> {t('profiles.action.check')}
                     </Button>
                     <Button
                       size="sm"
                       disabled={busy !== null}
                       onClick={() => void handleRun(profile)}
                     >
-                      <Play aria-hidden="true" /> Çalıştır
+                      <Play aria-hidden="true" /> {t('profiles.action.run')}
                     </Button>
                   </div>
                   <div className="flex gap-1">
                     <Button
                       size="icon"
                       variant="ghost"
-                      title="Düzenle"
-                      aria-label={`${profile.name} profilini düzenle`}
+                      title={t('profiles.action.edit')}
+                      aria-label={t('profiles.action.editAria', { name: profile.name })}
                       disabled={busy !== null}
                       onClick={() => openEdit(profile)}
                     >
@@ -311,8 +315,8 @@ export function ProfilesPage(): React.JSX.Element {
                     <Button
                       size="icon"
                       variant="ghost"
-                      title="Sil"
-                      aria-label={`${profile.name} profilini sil`}
+                      title={t('profiles.action.delete')}
+                      aria-label={t('profiles.action.deleteAria', { name: profile.name })}
                       disabled={busy !== null}
                       onClick={() => setDeleteTarget(profile)}
                     >
@@ -342,27 +346,27 @@ export function ProfilesPage(): React.JSX.Element {
         }}
       >
         <DialogHeader onClose={() => setCheckReport(null)}>
-          <DialogTitle>Profil kontrolü: {checkReport?.profile.name}</DialogTitle>
+          <DialogTitle>
+            {t('profiles.check.title', { name: checkReport?.profile.name ?? '' })}
+          </DialogTitle>
           <DialogDescription>
             {checkReport?.result.ok
-              ? 'Tüm adımlar hazır.'
-              : 'Çalıştırmadan önce aşağıdaki durumları inceleyin.'}
+              ? t('profiles.check.descriptionOk')
+              : t('profiles.check.descriptionIssues')}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
           {checkReport?.result.ok && (
             <Alert variant="success">
               <ClipboardCheck aria-hidden="true" />
-              <AlertTitle>Hazır</AlertTitle>
-              <AlertDescription>
-                Uygulamalar bulundu ve yollar güvenlik kontrolünden geçti.
-              </AlertDescription>
+              <AlertTitle>{t('profiles.check.readyTitle')}</AlertTitle>
+              <AlertDescription>{t('profiles.check.readyDescription')}</AlertDescription>
             </Alert>
           )}
           {Boolean(checkReport?.result.missingApps.length) && (
             <Alert variant="warning">
               <CircleAlert aria-hidden="true" />
-              <AlertTitle>Eksik uygulamalar</AlertTitle>
+              <AlertTitle>{t('profiles.check.missingApps')}</AlertTitle>
               <AlertDescription>
                 <ul className="mt-2 list-inside list-disc">
                   {checkReport?.result.missingApps.map((app, index) => (
@@ -378,7 +382,7 @@ export function ProfilesPage(): React.JSX.Element {
           {Boolean(checkReport?.result.invalidActions.length) && (
             <Alert variant="destructive">
               <CircleAlert aria-hidden="true" />
-              <AlertTitle>Geçersiz adımlar</AlertTitle>
+              <AlertTitle>{t('profiles.check.invalidTitle')}</AlertTitle>
               <AlertDescription>
                 <ul className="mt-2 list-inside list-disc">
                   {checkReport?.result.invalidActions.map((item, index) => (
@@ -390,7 +394,7 @@ export function ProfilesPage(): React.JSX.Element {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button onClick={() => setCheckReport(null)}>Kapat</Button>
+          <Button onClick={() => setCheckReport(null)}>{t('profiles.dialog.close')}</Button>
         </DialogFooter>
       </Dialog>
 
@@ -401,10 +405,11 @@ export function ProfilesPage(): React.JSX.Element {
         }}
       >
         <DialogHeader onClose={() => setPendingMissingRun(null)}>
-          <DialogTitle>Eksik uygulamalar var</DialogTitle>
+          <DialogTitle>{t('profiles.check.missingRunTitle')}</DialogTitle>
           <DialogDescription>
-            {pendingMissingRun?.profile.name} profilindeki eksik uygulama adımları atlanacak. Diğer
-            adımları çalıştırmak istiyor musunuz?
+            {t('profiles.check.missingRunDescription', {
+              name: pendingMissingRun?.profile.name ?? ''
+            })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -416,7 +421,7 @@ export function ProfilesPage(): React.JSX.Element {
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => setPendingMissingRun(null)}>
-            İptal
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={() => {
@@ -425,7 +430,7 @@ export function ProfilesPage(): React.JSX.Element {
               if (profile) void executeRun(profile, true)
             }}
           >
-            Eksikleri atla ve çalıştır
+            {t('profiles.check.skipMissingRun')}
           </Button>
         </DialogFooter>
       </Dialog>
@@ -437,27 +442,29 @@ export function ProfilesPage(): React.JSX.Element {
         }}
       >
         <DialogHeader onClose={() => setRunReport(null)}>
-          <DialogTitle>Çalıştırma raporu: {runReport?.profile.name}</DialogTitle>
+          <DialogTitle>
+            {t('profiles.run.title', { name: runReport?.profile.name ?? '' })}
+          </DialogTitle>
           <DialogDescription>
             {runReport?.result.ok
-              ? 'Profil başarıyla çalıştırıldı.'
-              : 'Profil kısmen çalıştırıldı veya bazı adımlar başarısız oldu.'}
+              ? t('profiles.run.descriptionOk')
+              : t('profiles.run.descriptionPartial')}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-md border border-border p-3">
-              <span className="text-muted-foreground">Başlatılan</span>
+              <span className="text-muted-foreground">{t('profiles.run.started')}</span>
               <p className="mt-1 text-lg font-semibold">{runReport?.result.started ?? 0}</p>
             </div>
             <div className="rounded-md border border-border p-3">
-              <span className="text-muted-foreground">Başarısız</span>
+              <span className="text-muted-foreground">{t('profiles.run.failed')}</span>
               <p className="mt-1 text-lg font-semibold">{runReport?.result.failed ?? 0}</p>
             </div>
           </div>
           {runReport?.result.missingApps.length ? (
             <Alert variant="warning">
-              <AlertTitle>Atlanan uygulamalar</AlertTitle>
+              <AlertTitle>{t('profiles.run.skippedAppsTitle')}</AlertTitle>
               <AlertDescription>
                 {runReport.result.missingApps.map((app) => app.name).join(', ')}
               </AlertDescription>
@@ -471,10 +478,10 @@ export function ProfilesPage(): React.JSX.Element {
               >
                 <Badge variant={detail.status === 'started' ? 'secondary' : 'outline'}>
                   {detail.status === 'started'
-                    ? 'Başlatıldı'
+                    ? t('profiles.run.statusStarted')
                     : detail.status === 'skipped'
-                      ? 'Atlandı'
-                      : 'Hata'}
+                      ? t('profiles.run.statusSkipped')
+                      : t('profiles.run.statusError')}
                 </Badge>
                 <div>
                   <span className="font-medium">
@@ -487,7 +494,7 @@ export function ProfilesPage(): React.JSX.Element {
           </ol>
         </DialogBody>
         <DialogFooter>
-          <Button onClick={() => setRunReport(null)}>Kapat</Button>
+          <Button onClick={() => setRunReport(null)}>{t('profiles.dialog.close')}</Button>
         </DialogFooter>
       </Dialog>
 
@@ -498,24 +505,26 @@ export function ProfilesPage(): React.JSX.Element {
         }}
       >
         <DialogHeader onClose={() => setDeleteTarget(null)}>
-          <DialogTitle>Profili sil?</DialogTitle>
+          <DialogTitle>{t('profiles.delete.title')}</DialogTitle>
           <DialogDescription>
-            “{deleteTarget?.name}” profili kalıcı olarak silinecek. Bu işlem geri alınamaz.
+            {t('profiles.delete.description', { name: deleteTarget?.name ?? '' })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <p className="text-sm text-muted-foreground">Silme işlemini onaylıyor musunuz?</p>
+          <p className="text-sm text-muted-foreground">{t('profiles.delete.confirmQuestion')}</p>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-            İptal
+            {t('common.cancel')}
           </Button>
           <Button
             variant="destructive"
             disabled={busy !== null}
             onClick={() => void confirmDelete()}
           >
-            {busy === `delete:${deleteTarget?.id}` ? 'Siliniyor…' : 'Profili sil'}
+            {busy === `delete:${deleteTarget?.id}`
+              ? t('profiles.delete.deleting')
+              : t('profiles.delete.confirm')}
           </Button>
         </DialogFooter>
       </Dialog>

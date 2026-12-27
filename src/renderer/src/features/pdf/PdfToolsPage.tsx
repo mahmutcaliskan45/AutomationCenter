@@ -1,10 +1,13 @@
 import { PlaceholderPage } from '@renderer/components/PlaceholderPage'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 
 export function PdfToolsPage(): React.JSX.Element {
+  const { t } = useTranslation()
+
   return (
     <PlaceholderPage
-      title="PDF Araçları"
-      description="PDF birleştirme, ayırma ve metin çıkarma araçları burada olacak."
+      title={t('pdf.toolsPage.title')}
+      description={t('pdf.toolsPage.description')}
     />
   )
 }
