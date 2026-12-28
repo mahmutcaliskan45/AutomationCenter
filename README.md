@@ -1,193 +1,196 @@
 # AutomationCenter
 
-Windows için kişisel masaüstü otomasyon merkezi (v1.0.1; Türkçe / English arayüz). Yerel çalışır, çevrimdışıdır, ticari değildir.
-Electron 44 + React 18 + TypeScript (strict) ile geliştirilmiştir.
+**Offline Windows automation app** — organize files, work with PDFs, and chain custom automation steps with preview and undo. No cloud, no accounts, no telemetry. Free and open source (MIT). Bilingual UI: English & Türkçe.
 
-## Modüller
+[![Latest release](https://img.shields.io/github/v/release/mahmutcaliskan45/AutomationCenter?style=flat-square)](https://github.com/mahmutcaliskan45/AutomationCenter/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)](https://github.com/mahmutcaliskan45/AutomationCenter/releases/latest)
+[![Offline: 100%](https://img.shields.io/badge/offline-100%25-success?style=flat-square)](#security--privacy)
+[![Tests: 394 passing](https://img.shields.io/badge/tests-394%20passing-brightgreen?style=flat-square)](#development)
+[![i18n: TR/EN](https://img.shields.io/badge/i18n-TR%20%2F%20EN-9cf?style=flat-square)](#bilingual-ui)
 
-- **Genel Bakış (Dashboard):** istatistikler, sık kullanılan otomasyonlar/profiller, son çalıştırmalar, çöp kutusu özeti.
-- **Dosyalar:** klasör tarama, ön izlemeli (dry-run) taşıma / kopyalama / yeniden adlandırma, klasör oluşturma, klasör analizi, yinelenen dosya tespiti (SHA-256), derin analiz.
-- **Çalışma Alanları (profiller):** uygulama, klasör, belge, URL ve terminal açan profiller; kontrol et ve çalıştır.
-- **PDF Araçları:** birleştirme, ayırma, sayfa çıkarma / sıralama / döndürme, sıkıştırma, resimden PDF, metin çıkarma, DOCX oluşturma ve DOCX metin çıkarma.
-- **Otomasyonlar:** görsel adım editörü, 15 adım türü, koşullar, değişkenler, hazır şablonlar, ön izleme (dry-run), çalıştırma / iptal, kullanıcı onayı.
-- **İşlem Geçmişi:** çalıştırma listesi ve adım detayı, işlem geri alma (undo), çöp kutusu (geri yükleme / kalıcı silme / süresi dolanları temizleme).
-- **Ayarlar:** tema, arayüz dili (Türkçe / English), çöp saklama süresi, günlük seviyesi.
+<p align="center">
+  <a href="https://github.com/mahmutcaliskan45/AutomationCenter/releases/latest">
+    <img src="https://img.shields.io/badge/Download-v1.0.1%20Setup-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="Download AutomationCenter for Windows" />
+  </a>
+</p>
 
-## Dil (i18n)
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="AutomationCenter dashboard" width="820" />
+</p>
 
-- Arayüz Türkçe (`tr`, varsayılan) ve İngilizce (`en`) destekler. Çeviriler `src/shared/i18n/tr.ts` ve
-  `src/shared/i18n/en.ts` dosyalarındadır; bileşenler `useTranslation()` kancasından gelen `t('namespace.anahtar')`
-  ile okur. İki sözlük aynı anahtar kümesine sahiptir (testle zorunlu).
-- **Açılış dili sırası:** `settings.language` (DB) → kurulumun yazdığı registry değeri
-  `HKCU\Software\AutomationCenter\InstallerLanguage` (1055 → `tr`, 1033/2057 → `en`) → varsayılan `tr`.
-  Seçilen dil `main.log` dosyasına `[i18n] Dil ayarı belirlendi: <dil> (kaynak: settings|installer|default)`
-  olarak yazılır. Ayarlar → Dil değişikliği anında uygulanır, yeniden başlatma gerektirmez.
-- **Kurulum dili:** NSIS kurulum paketi çok dillidir (`en_US`, `tr_TR`); `build/installer.nsh` seçilen NSIS
-  `$LANGUAGE` değerini registry'ye yazar. Sessiz kurulumda (`/S`) NSIS dil seçim penceresi gösterilmez ve Windows
-  arayüz dili kullanılır (Türkçe Windows → 1055); İngilizce Windows → 1033/2057. Kaldırma bu registry anahtarını siler.
-- **Şablonlar:** şablon adı/açıklaması ve adım parametreleri (dosya adları, bildirim başlığı/mesajı)
-  `fromTemplate(templateKey, newId, language)` ile kopya oluşturulurken aktif dile çözülür
-  (`src/shared/automationTemplates.ts`). DB'deki şablon tanımları TR kalır; kullanıcı adımı sonradan düzenlerse değer
-  serbest metne dönüşür ve bir daha çevrilmez.
-- **ASCII Türkçe varsayılanlar:** TR varsayılanları korunur; EN arayüzde yeni adım/PDF çıktı adları ASCII ve
-  İngilizcedir: `file_{n}`, `merged.pdf`, `report.json`, `backup-${date}`, `report.txt`, `part`, `output.pdf`,
-  `document.docx`, `text.txt` (TR: `dosya_{n}`, `birlesik.pdf`, `rapor.json`, `yedek-${date}`, `rapor.txt`, `bolum`,
-  `cikti.pdf`, `belge.docx`, `metin.txt`).
-- **Kapsam notu:** ana süreç hata mesajları, Zod şema mesajları, `Intl` tarih/sayı biçimlendirmesi, çalıştırma
-  günlüğü motor mesajları ve `HistoryPage` içindeki ana süreç hata satırları bu sürümde bilinçli olarak TR kalmıştır.
+<p align="center">
+  <img src="docs/screenshots/automations.png" alt="Visual automation editor" width="820" />
+</p>
 
-## Kurulum
+<p align="center">
+  <img src="docs/screenshots/pdf-tools.png" alt="PDF tools" width="820" />
+</p>
 
-```bash
+---
+
+## Why AutomationCenter?
+
+- **100% offline & private** — your files never leave your PC. No cloud, no telemetry, no analytics, no accounts, no AI API.
+- **Preview before you touch anything** — every move, copy, rename, and PDF job shows a dry-run plan first.
+- **Undo & trash** — one-click undo for moves, copies, renames, and PDF outputs. Deletions go to an in-app trash with a retention policy.
+- **Safe by design** — path guard blocks system folders, network shares, and symlink escapes. Atomic writes mean no half-written files. No shell injection.
+- **One place for the boring stuff** — file sorting, duplicate finder, folder analysis, 10 PDF tools, workspace profiles, 15-step automation chains, run history, trash.
+- **Bilingual UI** — switch between English and Türkçe instantly. No restart. Installer also asks for the language on first run.
+
+---
+
+## Security & Privacy
+
+AutomationCenter was built around one rule: **your documents are yours, and they stay on your machine**.
+
+### Zero network surface
+
+- **No cloud, no accounts, no telemetry, no analytics.**
+- **No AI API calls.** Nothing is sent to any external service.
+- The app works fully **offline**.
+
+### Files are never modified in place
+
+- **Dry-run previews are mandatory** for destructive operations.
+- **Atomic writes** (`.tmp` → `rename`): crashes never leave half-written files.
+- **Original PDFs and documents are never touched.** All PDF tools produce new outputs.
+- **Undo is built in.** Move, rename, copy, and PDF outputs can be reversed in one click.
+- **Deletion goes through an in-app trash** with configurable retention (default 14 days).
+
+### Safe by construction
+
+- **`pathGuard`** rejects every operation outside allowed roots (`C:\Windows`, `C:\Program Files*`, `C:\ProgramData`, UNC network paths, symlink escapes).
+- **Electron isolation defaults**: `contextIsolation: true`, `nodeIntegration: false`. Renderer never sees `fs`, `require`, or `process`.
+- **Typed IPC boundary** — every renderer ↔ main call goes through a Zod schema.
+- **No shell injection.** `spawn` runs with `shell: false`. `openUrl` accepts only `http` / `https`.
+- **No `eval`, no `Function`, no dynamic code.** Condition evaluator is a safe AST walker with regex limits.
+- **Every file operation is recorded** in the local SQLite database with its undo token.
+
+### Data lives on your machine
+
+| What | Where |
+|---|---|
+| Database | `%APPDATA%\automation-center\app.db` |
+| Logs | `%APPDATA%\automation-center\logs\` |
+| Trash | `%APPDATA%\automation-center\trash\` |
+| Backups | `%APPDATA%\automation-center\backups\` |
+
+---
+
+## Features
+
+### Dashboard
+Live overview: automations, profiles, runs in last 7/30 days, success rate, trash summary, undo-available operations. Top automations and frequent profiles with one-click Run/Start. Recent runs. Auto-refreshes every 30 seconds.
+
+### Files
+Scan any folder, filter by extension/name/size/date. Move, copy, rename in batch with conflict policies (ask/skip/rename/overwrite). Create folder. Quick analysis. Deep analysis (top 10 largest, size histogram, deepest path, empty folders). Duplicate finder using 3-stage hash (size → first 4 KB → full SHA-256 stream). Every operation is previewed and recorded for undo.
+
+### Workspaces (Profiles)
+Build a profile: open folder, launch apps, open documents, open URLs, open terminal. App availability check before running. One-click launch, launch history.
+
+### PDF Tools
+Ten local, previewed, reversible tools:
+
+| Tool | What it does |
+|---|---|
+| **Merge** | Combine multiple PDFs |
+| **Split** | By page ranges or every page |
+| **Extract pages** | Pull selected pages into a new PDF |
+| **Reorder** | Reorder pages |
+| **Rotate** | Rotate selected pages 90°/180°/270° |
+| **Compress** | Object-stream + metadata optimization |
+| **Images → PDF** | PNG/JPG to PDF |
+| **Extract text** | `pdfjs-dist` text extraction |
+| **Create Word** | Build `.docx` from paragraphs |
+| **Word → Text** | Extract text from `.docx` |
+
+### Automations
+Chain up to **15 step types** with a visual editor — no JSON, no code.
+
+- **Files (6):** Scan folder · Filter files · Move · Copy · Rename · Create folder
+- **PDF (2):** Merge · Split
+- **Apps (3):** Launch app · Open folder · Open document
+- **Flow (4):** Wait · Ask user · Notify · Create report
+
+**Condition system** (safe, no `eval`): `eq / neq / gt / gte / lt / lte / contains / startsWith / endsWith / matches`, `AND / OR / NOT`, built-in variables (`fileName`, `fileExt`, `filePath`, `fileSizeMB`, `fileCount`, `date`, `time`, `runId`, `lastError`), user-defined variables.
+
+**Runtime:** Dry-run preview, Cancel via `AbortSignal`, per-step error policy (`stop` / `skip`), Ask user modal (5-minute timeout), Notify (toast + Electron notification), Report (JSON/Markdown/Text), Live log.
+
+**Templates:** *Organize Downloads Folder*, *Merge PDFs*, *Daily Backup*, *Prepare a Software Project*.
+
+### History
+**Runs** (per-step detail, durations, variables, rerun with override), **Operations** (undo for moves/copies/renames/PDF outputs), **Trash** (restore, permanent delete, purge expired).
+
+### Settings
+Language (English/Türkçe, instant), Appearance (dark, fixed), Trash retention (1–365 days), Log level (`error/warn/info/debug`, applied at runtime).
+
+---
+
+## Bilingual UI
+
+- 751 translation keys, `tr` and `en` dictionaries kept in sync by tests.
+- **Instant language switch** — no restart.
+- **No flash on reload** — active language read before first render.
+- **Installer language selector** — NSIS setup asks for English / Türkçe.
+- **Priority:** Settings → installer registry → Turkish fallback.
+- **Still Turkish** (planned): main-process error messages, Zod schema messages, `Intl` date/number formatting.
+
+---
+
+## Install & Quick Start
+
+### Install (Windows 10/11 x64)
+1. Download **`AutomationCenter-1.0.1-setup.exe`** from the [latest release](https://github.com/mahmutcaliskan45/AutomationCenter/releases/latest).
+2. Run the installer. Choose **English** or **Türkçe**.
+3. Windows SmartScreen may warn about an **unsigned publisher** — click **More info → Run anyway**.
+
+### First 5 minutes
+1. **Automations** → pick a template → Save → Preview → Run.
+2. **PDF Tools** → merge two small PDFs.
+3. **Workspaces** → create a profile → Check → Run.
+4. **History** → see the run and its operations → try Undo.
+
+---
+
+## Development
+
+```powershell
 npm install
-```
+npm run dev          # launch in dev mode
+npm run build        # typecheck + electron-vite build
+npm run typecheck
+npm run lint
+npm test             # Vitest in Electron runtime
+npm run build:win    # NSIS installer → release/
+Stack: Electron 44 · electron-vite · React 18 · TypeScript (strict) · Tailwind CSS · shadcn/ui · Zustand · better-sqlite3 · Drizzle ORM · Zod · pdf-lib · pdfjs-dist · docx · mammoth · electron-log · electron-builder (NSIS) · Vitest.
 
-> Not: `postinstall`, Electron ikilisini indirir ve `scripts/postinstall-native.mjs` ile
-> better-sqlite3 13.x'in N-API ön-derlenmiş ikilisinin (prebuild) Electron çalışma zamanında
-> yüklendiğini doğrular. Yükleniyorsa native rebuild atlanır (Python/MSVC gerekmez).
+Quality gates: 394 tests across 40 files, typecheck, lint, production build green. Packaged .exe and installer verified via real Electron CDP.
 
-## Komutlar
+Roadmap
+v1.0.2 — Main-process error messages and date/number formatting in English.
 
-| Komut | Açıklama |
-| --- | --- |
-| `npm run dev` | Geliştirme modunda uygulamayı başlatır (electron-vite) |
-| `npm run build` | Typecheck + üretim derlemesi (`out/`) |
-| `npm run typecheck` | Main/preload (`tsconfig.node.json`) ve renderer (`tsconfig.web.json`) TypeScript kontrolü |
-| `npm run lint` | ESLint denetimi |
-| `npm run test` | Vitest testleri (Electron çalışma zamanı, `ELECTRON_RUN_AS_NODE=1`) |
-| `npm run test:watch` | Vitest izleme modu |
-| `npm run format` | Prettier ile biçimlendirme |
-| `npm run db:generate` | Drizzle migration üretimi (`drizzle/`) |
-| `npm run build:unpack` | Typecheck + build + paketlenmiş klasör (`release/win-unpacked`) |
-| `npm run build:win` | Typecheck + build + Windows NSIS kurulum paketi (`release/AutomationCenter-<sürüm>-setup.exe`) |
+v1.1 — Content-based file organization, scheduled automations, folder watching, DB backup.
 
-## Paketleme (Windows / NSIS)
+Later — OCR, Word → PDF, advanced PDF compression, visual DAG flow editor, macOS support.
 
-- Çıktı dizini `release/` (`electron-builder.yml` → `directories.output`; `.gitignore`'da).
-- `npm run build:win` (veya derleme sonrası `npx electron-builder --win nsis --x64`) x64 NSIS kurulum paketi üretir:
-  `release/AutomationCenter-1.0.1-setup.exe`.
-- Hızlı test için `npx electron-builder --win --dir --x64` → `release/win-unpacked/AutomationCenter.exe`.
-- Paket içeriği: `out/**`, üretim `node_modules` bağımlılıkları, `package.json`, `resources/drizzle` (extraResources),
-  `resources/icon.ico` (extraResources; NSIS/exe ikonu `build/icon.ico`) ve `asar` dışına açılan
-  better-sqlite3 native modülleri (`asarUnpack`).
-- NSIS ayarları: `oneClick: false`, `perMachine: false` (kullanıcı kurulumu: `%LOCALAPPDATA%\Programs\AutomationCenter`),
-  kurulum dizini değiştirilebilir, masaüstü ve başlangıç menüsü kısayolları oluşturulur, kurulum sonrası uygulama açılır,
-  **kaldırma kullanıcı verisini silmez** (`deleteAppDataOnUninstall: false`).
-- Sessiz kurulum: `AutomationCenter-1.0.1-setup.exe /S` · Sessiz kaldırma: `Uninstall AutomationCenter.exe /S`.
-- `npmRebuild: false`: better-sqlite3 13.x N-API prebuild ile gelir; electron-builder'ın `@electron/rebuild`
-  (node-gyp → Python + MSVC) adımı atlanır. Prebuild yüklenebilirliği `postinstall-native.mjs` ile doğrulanır.
-- `extraMetadata.name: automation-center` ve `src/main/index.ts` içindeki `app.setName('automation-center')`
-  userData adlandırmasını geliştirme ve paketli uygulamada aynı tutar.
+Known limitations
+Windows 10/11 x64 only.
 
-### İmzasız kurulum paketi (SmartScreen)
+Installer is unsigned — SmartScreen shows "Unknown publisher".
 
-Kurulum paketi kod imzalı değildir (kişisel kullanım). Windows SmartScreen ilk çalıştırmada
-**"Windows korumalı bilgisayarınızı korudu / Bilinmeyen yayıncı"** uyarısı gösterebilir:
-**Daha fazla bilgi → Yine de çalıştır** ile devam edin. Yayıncı doğrulaması için kod imzalama sertifikası gerekir.
+Basic PDF compression — no image re-sampling.
 
-## Veri Yolları
+No OCR, no Word → PDF in this release.
 
-- **userData:** `%APPDATA%\automation-center` (`app.setName('automation-center')` sayesinde Electron'un varsayılanı
-  ya da `productName` (`AutomationCenter`) değil). `--user-data-dir=<dizin>` anahtarı bu yolu geçersiz kılar.
-- **Veritabanı:** `%APPDATA%\automation-center\app.db` (WAL + SHM dosyalarıyla).
-- **Günlükler:** `%APPDATA%\automation-center\logs\main.log` (5 MB'ta döndürülür).
-- **Çöp kutusu / yedekler:** `%APPDATA%\automation-center\trash`, `%APPDATA%\automation-center\backups`.
-- **Migration'lar:** geliştirmede `<proje kökü>\drizzle`, paketlenmiş uygulamada
-  `<kurulum>\resources\drizzle` (`process.resourcesPath/drizzle`; `extraResources` ile taşınır).
+No auto-update — download from GitHub Releases.
 
-## Klasör Yapısı
+Main-process error messages, Zod messages, and date/number formatting still Turkish.
 
-```text
-src/
-  main/                  Electron ana süreç
-    index.ts             app.setName, pencere oluşturma, yaşam döngüsü
-    ipc/                 IPC handler kayıtları (channel başına dosya, register.ts)
-    services/            İş servisleri (dosya, PDF, profil, otomasyon motoru, geçmiş, dashboard)
-    repositories/        Drizzle tabanlı veri erişimi
-    db/                  SQLite bağlantısı (client.ts), şema (schema.ts)
-    infra/               appPaths, logger, pathGuard, launcher, trash, undoManager, errors
-    utils/               Yardımcılar
-    __tests__/           Vitest testleri
-  preload/
-    index.ts             contextBridge ile window.api (sadece kanal açar)
-  renderer/
-    index.html           Koyu tema (<html class="dark">), CSP
-    src/
-      main.tsx, App.tsx, router.tsx (HashRouter, 7 rota)
-      env.d.ts           window.api tipi
-      components/        layout (Sidebar, AppLayout, VersionBadge) ve ui (Button, Card, Dialog, ...)
-      features/          dashboard, files, profiles, pdf, automations, history, settings
-      stores/            Zustand store'ları
-      lib/               cn yardımcısı
-  shared/
-    ipc.ts               IPC kanal adları (tek kaynak)
-    constants.ts         Uygulama adı, pencere ölçüleri
-    i18n/                tr.ts / en.ts sözlükleri, t() ve I18nKey (tek kaynak)
-    schemas/             Zod şemaları
-    types/               Paylaşılan tipler (window.api)
-    automationTemplates.ts      Hazır otomasyon şablonları + fromTemplate (dile göre param çözümü)
-    automationStepDefaults.ts   Adım ekleme varsayılanları (ASCII TR / EN dosya adları)
-drizzle/                 SQL migration'ları ve meta
-scripts/                 postinstall-native.mjs
-build/                   electron-builder derleme kaynakları (icon.ico, entitlements)
-resources/               Uygulama kaynakları (icon.png, icon.ico)
-release/                 Kurulum paketi ve win-unpacked çıktısı (git dışı)
-```
+License
+MIT — see LICENSE.
 
-## Veritabanı
+Contributing
+Issues and pull requests welcome. For bugs include: Windows version, AutomationCenter version, exact reproduction steps, log lines from %APPDATA%\automation-center\logs\main.log.
 
-- Motor: SQLite (`better-sqlite3`) + Drizzle ORM. Şema `src/main/db/schema.ts`, migration'lar `drizzle/` altındadır.
-- Bağlantı `src/main/db/client.ts` içinde açılır (`journal_mode = WAL`, `foreign_keys = ON`); bekleyen migration'lar uygulama
-  açılışında `getDb()` ile uygulanır, çıkışta `closeDb()` çağrılır.
-- Tablolar: `settings`, `safe_roots`, `automations`, `automation_runs`, `automation_run_steps`, `work_profiles`,
-  `profile_launches`, `operations` (+ `__drizzle_migrations`).
-- Migration üretme: şema değişince `npm run db:generate` (veya `npx drizzle-kit generate`).
-- Ayar erişimi: `src/main/repositories/settingsRepo.ts`, IPC `settings:get` / `settings:set`
-  (`window.api.settings.get/set`), doğrulama şeması `src/shared/schemas/settings.ts` (`theme`, `trashRetentionDays`, `logLevel`).
-
-## Günlükleme
-
-- `electron-log/main` ve `appPaths` `src/main/infra/logger.ts` içinde **statik** import edilir (dinamik import uyarısı yok).
-- Electron ana sürecinde `userData/logs/main.log` dosyasına yazar (5 MB üst sınır); `logLevel` ayarı (`error | warn | info | debug`)
-  çalışma zamanında uygulanır.
-- Electron dışı ortamda (Vitest / saf Node) otomatik olarak konsol yedeğine düşer.
-
-## Test
-
-- `npm run test`: Vitest (40 dosya, 394 test), Electron çalışma zamanı ile:
-  `ELECTRON_RUN_AS_NODE=1 electron node_modules/vitest/vitest.mjs run`, `pool: 'threads'`.
-- i18n testleri sözlük anahtar eşitliğini, `${...}` yer tutucularını, kapsam içi bileşenlerde yorum dışında
-  hard-coded Türkçe karakter kalmadığını, şablon param çözümünü ve ASCII varsayılanları doğrular.
-- DB testleri `createDb(':memory:')` kullanır. Path guard, servisler, IPC handler'ları ve paket yolu çözümlemesi
-  (`resolveMigrationsDir`) birim testleriyle kapsanır.
-
-## Sık Karşılaşılan Sorunlar
-
-- **`better-sqlite3` / `node-gyp` / `Could not find any Python installation`:** better-sqlite3 13.x N-API prebuild kullanır.
-  `node scripts/postinstall-native.mjs` prebuild'in Electron'da yüklendiğini doğrular; `electron-builder.yml` içinde
-  `npmRebuild: false` olduğundan paketlemede node-gyp çalışmaz. Prebuild'i bozmayın, `npm rebuild better-sqlite3`
-  yerine `npm install` yeterlidir.
-- **`npm audit` uyarıları:** geliştirme bağımlılıklarında (electron-builder/vite zinciri) görülebilir; çalışma zamanı
-  paketine girmeyen dev bağımlılıklarıdır. Gerekmeden `npm audit fix --force` çalıştırmayın (Electron/Vite sürümlerini kırabilir).
-- **PowerShell `npm.ps1 cannot be loaded` / execution policy:** `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-  veya komutları `npm.cmd run ...` / `cmd` üzerinden çalıştırın.
-- **SmartScreen "Bilinmeyen yayıncı":** paket imzasızdır; "Daha fazla bilgi → Yine de çalıştır" ile açılır.
-- **Kurulumdan sonra eski sürüm açılıyor:** `%LOCALAPPDATA%\Programs\AutomationCenter` klasörünü ve açık
-  `AutomationCenter.exe` süreçlerini kontrol edin.
-
-## Yol Haritası (v1.1 — bilinçli olarak ertelendi)
-
-v1.0 kapsamı dışında bırakılan, sonraki sürümde planlanan başlıklar:
-
-- İçerik bazlı dosya toplama (dosya içeriğine göre sınıflandırma / düzenleme)
-- OCR ile taranmış belgelerden metin çıkarma
-- Playwright ile uçtan uca (E2E) test paketi
-- Açık tema (şu an koyu tema varsayılan ve tek temadır)
-
-## Güvenlik Notları
-
-- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false`.
-- Renderer yalnızca `window.api` üzerinden IPC çağırır; `fs`/`require` erişimi yoktur.
-- Kanal adları `src/shared/ipc.ts` içinde tek yerde tanımlıdır; preload yalnızca kanal açar.
-- Her dosya işlemi `pathGuard.assertAllowed` ile doğrulanır; `C:\Windows`, `C:\Program Files*`, `C:\ProgramData` vb. yasaktır.
-- Yıkıcı işlemlerde dry-run ön izleme zorunludur; yazmalar atomiktir (`.tmp` → `rename`).
+For security issues, report privately via GitHub → Security → Report a vulnerability
