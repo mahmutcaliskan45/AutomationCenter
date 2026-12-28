@@ -29,6 +29,7 @@ import type {
   HistoryTrashItem
 } from '../../../../shared/schemas/history'
 import type { HistoryRunDetail } from '../../../../shared/types/api'
+import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation'
 
 const PAGE_SIZES = [25, 50] as const
 type Tab = 'runs' | 'operations' | 'trash'
@@ -93,19 +94,19 @@ function pageFilters(from: string, to: string): { fromTimestamp?: number; toTime
     ...(upper === undefined ? {} : { toTimestamp: upper })
   }
 }
-function undoPreview(operation: HistoryOperationRow): string {
+function undoPreview(operation: HistoryOperationRow, t: TranslateFn): string {
   const source = operation.sourcePath ?? '—'
   const target = operation.targetPath ?? '—'
   if (operation.opType === 'move' || operation.opType === 'rename') {
-    return `Ön izleme: öğe “${target}” konumundan “${source}” konumuna geri taşınacak.`
+    return t('history.undo.preview.move', { target, source })
   }
   if (operation.opType === 'copy') {
-    return `Ön izleme: oluşturulan kopya kalıcı olarak kaldırılacak: “${target}”.`
+    return t('history.undo.preview.copy', { target })
   }
   if (operation.opType === 'delete') {
-    return `Ön izleme: çöpteki öğe özgün konumuna taşınacak: “${target}” → “${source}”.`
+    return t('history.undo.preview.delete', { target, source })
   }
-  return `Ön izleme: bu işlem tarafından oluşturulan çıktı kalıcı olarak kaldırılacak: “${target}”.`
+  return t('history.undo.preview.other', { target })
 }
 function parseOverrides(raw: string): Record<string, string> {
   const values: Record<string, string> = {}
@@ -118,6 +119,7 @@ function parseOverrides(raw: string): Record<string, string> {
 }
 
 export function HistoryPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('runs')
   const [runs, setRuns] = useState<HistoryRunRow[]>([])
   const [operations, setOperations] = useState<HistoryOperationRow[]>([])
@@ -242,14 +244,14 @@ export function HistoryPage(): React.JSX.Element {
   ])
 
   async function undoOne(operation: HistoryOperationRow): Promise<void> {
-    const preview = undoPreview(operation)
-    if (!window.confirm(`${preview}\n\nGeri alma işlemini uygulamak istiyor musunuz?`)) return
+    const preview = undoPreview(operation, t)
+    if (!window.confirm(t('history.undo.confirmOne', { preview }))) return
     setBusy(true)
     setError('')
     const result = await window.api.history.undoOperation(operation.id)
     if (!result.ok) setError(result.error)
     else {
-      setNotice('İşlem geri alındı.')
+      setNotice(t('history.undo.done'))
       if (detail) await loadDetail(detail.run.id)
     }
     if (tab === 'operations') {
@@ -279,8 +281,8 @@ export function HistoryPage(): React.JSX.Element {
     let undone = 0
     let failed = 0
     for (const operation of candidates) {
-      const preview = undoPreview(operation)
-      if (!window.confirm(`${preview}\n\nBu işlemi geri alalım mı?`)) continue
+      const preview = undoPreview(operation, t)
+      if (!window.confirm(t('history.undo.confirmAll', { preview }))) continue
       const result = await window.api.history.undoOperation(operation.id)
       if (result.ok) undone += 1
       else {
@@ -288,7 +290,11 @@ export function HistoryPage(): React.JSX.Element {
         setError(`${operation.opType}: ${result.error}`)
       }
     }
-    setNotice(`${undone} işlem geri alındı${failed ? `; ${failed} işlem başarısız.` : '.'}`)
+    setNotice(
+      failed
+        ? t('history.undo.allDoneWithFailures', { undone, failed })
+        : t('history.undo.allDone', { undone })
+    )
     await loadDetail(runId)
     setBusy(false)
   }
@@ -310,7 +316,7 @@ export function HistoryPage(): React.JSX.Element {
     setOverrideText('')
     if (!result.ok) setError(result.error)
     else {
-      setNotice(`Otomasyon yeniden çalıştırıldı. Yeni çalıştırma: ${result.data.runId}`)
+      setNotice(t('history.rerun.started', { runId: result.data.runId }))
       setTab('runs')
       setPage(0)
       setRefreshIndex((current) => current + 1)
@@ -323,7 +329,9 @@ export function HistoryPage(): React.JSX.Element {
     const outcomes: string[] = []
     for (const fileName of selectedTrash) {
       const result = await window.api.trash.restore(fileName)
-      outcomes.push(result.ok ? `${fileName}: geri yüklendi` : `${fileName}: ${result.error}`)
+      outcomes.push(
+        result.ok ? t('trash.outcome.restored', { name: fileName }) : `${fileName}: ${result.error}`
+      )
     }
     setNotice(outcomes.join(' · '))
     setSelectedTrash([])
@@ -336,7 +344,9 @@ export function HistoryPage(): React.JSX.Element {
     const outcomes: string[] = []
     for (const fileName of selectedTrash) {
       const result = await window.api.trash.purge(fileName)
-      outcomes.push(result.ok ? `${fileName}: kalıcı silindi` : `${fileName}: ${result.error}`)
+      outcomes.push(
+        result.ok ? t('trash.outcome.purged', { name: fileName }) : `${fileName}: ${result.error}`
+      )
     }
     setPurgeDialogOpen(false)
     setNotice(outcomes.join(' · '))
@@ -346,11 +356,10 @@ export function HistoryPage(): React.JSX.Element {
   }
 
   async function purgeExpired(): Promise<void> {
-    if (!window.confirm(`${retentionDays} günden eski çöp öğeleri kalıcı olarak silinsin mi?`))
-      return
+    if (!window.confirm(t('trash.expired.confirm', { days: retentionDays }))) return
     setBusy(true)
     const result = await window.api.trash.purgeExpired()
-    if (result.ok) setNotice(`${result.data.removed} süresi dolmuş öğe kalıcı olarak silindi.`)
+    if (result.ok) setNotice(t('trash.expired.done', { count: result.data.removed }))
     else setError(result.error)
     await loadTrash()
     setBusy(false)
@@ -373,16 +382,14 @@ export function HistoryPage(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">İşlem Geçmişi</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Çalıştırmaları, dosya işlemlerini ve çöp kutusunu yönetin.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('history.title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('history.subtitle')}</p>
       </div>
 
       <div
         className="flex flex-wrap gap-2 border-b border-border pb-3"
         role="tablist"
-        aria-label="Geçmiş bölümleri"
+        aria-label={t('history.tabs.aria')}
       >
         <button
           type="button"
@@ -392,7 +399,7 @@ export function HistoryPage(): React.JSX.Element {
             setPage(0)
           }}
         >
-          Çalıştırmalar
+          {t('history.tabs.runs')}
         </button>
         <button
           type="button"
@@ -402,7 +409,7 @@ export function HistoryPage(): React.JSX.Element {
             setPage(0)
           }}
         >
-          Operasyonlar
+          {t('history.tabs.operations')}
         </button>
         <button
           type="button"
@@ -412,7 +419,7 @@ export function HistoryPage(): React.JSX.Element {
             setPage(0)
           }}
         >
-          Çöp Kutusu
+          {t('history.tabs.trash')}
         </button>
       </div>
 
@@ -420,9 +427,9 @@ export function HistoryPage(): React.JSX.Element {
         <Card>
           <CardContent className="flex flex-wrap items-end gap-3 pt-5">
             <label className="space-y-1 text-xs text-muted-foreground">
-              Başlangıç tarihi
+              {t('history.filters.from')}
               <input
-                aria-label="Başlangıç tarihi"
+                aria-label={t('history.filters.from')}
                 type="date"
                 value={from}
                 onChange={(event) => {
@@ -433,9 +440,9 @@ export function HistoryPage(): React.JSX.Element {
               />
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
-              Bitiş tarihi
+              {t('history.filters.to')}
               <input
-                aria-label="Bitiş tarihi"
+                aria-label={t('history.filters.to')}
                 type="date"
                 value={to}
                 onChange={(event) => {
@@ -448,9 +455,9 @@ export function HistoryPage(): React.JSX.Element {
             {tab === 'runs' && (
               <>
                 <label className="space-y-1 text-xs text-muted-foreground">
-                  Durum
+                  {t('history.filters.status')}
                   <select
-                    aria-label="Durum filtresi"
+                    aria-label={t('history.filters.statusAria')}
                     value={status}
                     onChange={(event) => {
                       setStatus(event.target.value)
@@ -458,18 +465,18 @@ export function HistoryPage(): React.JSX.Element {
                     }}
                     className="block h-9 min-w-36 rounded-md border border-input bg-background px-2 text-sm text-foreground"
                   >
-                    <option value="">Tüm durumlar</option>
-                    <option value="success">Başarılı</option>
-                    <option value="failed">Başarısız</option>
-                    <option value="cancelled">İptal edildi</option>
-                    <option value="running">Çalışıyor</option>
-                    <option value="pending">Bekliyor</option>
+                    <option value="">{t('history.filters.allStatuses')}</option>
+                    <option value="success">{t('history.status.success')}</option>
+                    <option value="failed">{t('history.status.failed')}</option>
+                    <option value="cancelled">{t('history.status.cancelled')}</option>
+                    <option value="running">{t('history.status.running')}</option>
+                    <option value="pending">{t('history.status.pending')}</option>
                   </select>
                 </label>
                 <label className="space-y-1 text-xs text-muted-foreground">
-                  Otomasyon
+                  {t('history.filters.automation')}
                   <select
-                    aria-label="Otomasyon filtresi"
+                    aria-label={t('history.filters.automationAria')}
                     value={automationId}
                     onChange={(event) => {
                       setAutomationId(event.target.value)
@@ -477,7 +484,7 @@ export function HistoryPage(): React.JSX.Element {
                     }}
                     className="block h-9 min-w-48 max-w-64 rounded-md border border-input bg-background px-2 text-sm text-foreground"
                   >
-                    <option value="">Tüm otomasyonlar</option>
+                    <option value="">{t('history.filters.allAutomations')}</option>
                     {automations.map((automation) => (
                       <option key={automation.id} value={automation.id}>
                         {automation.name}
@@ -490,22 +497,22 @@ export function HistoryPage(): React.JSX.Element {
             {tab === 'operations' && (
               <>
                 <label className="space-y-1 text-xs text-muted-foreground">
-                  İşlem türü
+                  {t('history.filters.opType')}
                   <input
-                    aria-label="İşlem türü filtresi"
+                    aria-label={t('history.filters.opTypeAria')}
                     value={opType}
                     onChange={(event) => {
                       setOpType(event.target.value)
                       setPage(0)
                     }}
-                    placeholder="Örn. move, pdf_merge"
+                    placeholder={t('history.filters.opTypePlaceholder')}
                     className="block h-9 w-48 rounded-md border border-input bg-background px-2 text-sm text-foreground"
                   />
                 </label>
                 <label className="space-y-1 text-xs text-muted-foreground">
-                  Durum
+                  {t('history.filters.status')}
                   <select
-                    aria-label="Operasyon durum filtresi"
+                    aria-label={t('history.filters.opStatusAria')}
                     value={operationStatus}
                     onChange={(event) => {
                       setOperationStatus(event.target.value)
@@ -513,20 +520,20 @@ export function HistoryPage(): React.JSX.Element {
                     }}
                     className="block h-9 min-w-36 rounded-md border border-input bg-background px-2 text-sm text-foreground"
                   >
-                    <option value="">Tüm durumlar</option>
-                    <option value="success">Başarılı</option>
-                    <option value="failed">Başarısız</option>
-                    <option value="running">Çalışıyor</option>
-                    <option value="planned">Planlandı</option>
-                    <option value="skipped">Atlandı</option>
+                    <option value="">{t('history.filters.allStatuses')}</option>
+                    <option value="success">{t('history.status.success')}</option>
+                    <option value="failed">{t('history.status.failed')}</option>
+                    <option value="running">{t('history.status.running')}</option>
+                    <option value="planned">{t('history.status.planned')}</option>
+                    <option value="skipped">{t('history.status.skipped')}</option>
                   </select>
                 </label>
               </>
             )}
             <label className="space-y-1 text-xs text-muted-foreground">
-              Sayfa boyutu
+              {t('history.filters.pageSize')}
               <select
-                aria-label="Sayfa boyutu"
+                aria-label={t('history.filters.pageSize')}
                 value={pageSize}
                 onChange={(event) => {
                   setPageSize(Number(event.target.value) as (typeof PAGE_SIZES)[number])
@@ -553,7 +560,7 @@ export function HistoryPage(): React.JSX.Element {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
           <button type="button" className="ml-auto underline" onClick={() => setError('')}>
-            Kapat
+            {t('common.close')}
           </button>
         </div>
       )}
@@ -565,7 +572,7 @@ export function HistoryPage(): React.JSX.Element {
           <Check className="mt-0.5 h-4 w-4 shrink-0" />
           {notice}
           <button type="button" className="ml-auto underline" onClick={() => setNotice('')}>
-            Kapat
+            {t('common.close')}
           </button>
         </div>
       )}
@@ -574,28 +581,32 @@ export function HistoryPage(): React.JSX.Element {
         <Card>
           <CardHeader>
             <CardTitle>
-              Çalıştırmalar{' '}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">{total} kayıt</span>
+              {t('history.runs.title')}{' '}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {t('history.runs.count', { total })}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {busy ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Geçmiş yükleniyor…</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                {t('history.runs.loading')}
+              </p>
             ) : runs.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Henüz çalıştırma yok.
+                {t('history.runs.empty')}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
-                      <th className="pb-2">Zaman</th>
-                      <th className="pb-2">Otomasyon</th>
-                      <th className="pb-2">Durum</th>
-                      <th className="pb-2">Süre</th>
-                      <th className="pb-2">Adım</th>
-                      <th className="pb-2 text-right">İşlem</th>
+                      <th className="pb-2">{t('history.table.time')}</th>
+                      <th className="pb-2">{t('history.table.automation')}</th>
+                      <th className="pb-2">{t('history.table.status')}</th>
+                      <th className="pb-2">{t('history.table.duration')}</th>
+                      <th className="pb-2">{t('history.table.steps')}</th>
+                      <th className="pb-2 text-right">{t('history.table.action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -620,7 +631,7 @@ export function HistoryPage(): React.JSX.Element {
                               variant="outline"
                               onClick={() => void loadDetail(run.id)}
                             >
-                              Detay
+                              {t('history.run.detail')}
                             </Button>
                             {run.automationId && (
                               <Button
@@ -629,7 +640,7 @@ export function HistoryPage(): React.JSX.Element {
                                 className="ml-1"
                                 onClick={() => setRerunTarget(run)}
                               >
-                                Yeniden Çalıştır
+                                {t('history.run.rerun')}
                               </Button>
                             )}
                           </td>
@@ -649,28 +660,32 @@ export function HistoryPage(): React.JSX.Element {
         <Card>
           <CardHeader>
             <CardTitle>
-              Operasyonlar{' '}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">{total} kayıt</span>
+              {t('history.ops.title')}{' '}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {t('history.ops.count', { total })}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {busy ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Operasyonlar yükleniyor…
+                {t('history.ops.loading')}
               </p>
             ) : operations.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Henüz operasyon yok.</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                {t('history.ops.empty')}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
-                      <th className="pb-2">Zaman</th>
-                      <th className="pb-2">Tür</th>
-                      <th className="pb-2">Kaynak → Hedef</th>
-                      <th className="pb-2">Durum</th>
-                      <th className="pb-2">Geri alma</th>
-                      <th className="pb-2 text-right">İşlem</th>
+                      <th className="pb-2">{t('history.table.time')}</th>
+                      <th className="pb-2">{t('history.table.type')}</th>
+                      <th className="pb-2">{t('history.table.sourceTarget')}</th>
+                      <th className="pb-2">{t('history.table.status')}</th>
+                      <th className="pb-2">{t('history.table.undo')}</th>
+                      <th className="pb-2 text-right">{t('history.table.action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -695,13 +710,15 @@ export function HistoryPage(): React.JSX.Element {
                           {operation.undoStatus === 'undone' ? (
                             <StatusBadge status="undone" />
                           ) : operation.undoStatus === 'failed' ? (
-                            <span title="Geri alma denemesi başarısız oldu">
+                            <span title={t('history.ops.undoFailedTitle')}>
                               <StatusBadge status="failed" />
                             </span>
                           ) : operation.undoStatus === 'available' ? (
                             <StatusBadge status="available" />
                           ) : (
-                            <span className="text-muted-foreground">Yok</span>
+                            <span className="text-muted-foreground">
+                              {t('history.ops.undoNone')}
+                            </span>
                           )}
                         </td>
                         <td className="py-3 text-right">
@@ -713,7 +730,7 @@ export function HistoryPage(): React.JSX.Element {
                               onClick={() => void undoOne(operation)}
                             >
                               <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                              Geri Al
+                              {t('history.ops.undo')}
                             </Button>
                           )}
                         </td>
@@ -732,14 +749,14 @@ export function HistoryPage(): React.JSX.Element {
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-4">
             <div>
-              <CardTitle>Çöp Kutusu</CardTitle>
+              <CardTitle>{t('trash.title')}</CardTitle>
               <p className="mt-2 text-sm text-muted-foreground">
-                Ayarlardaki saklama süresi ({retentionDays} gün) sonunda otomatik temizlenir.
+                {t('trash.retentionInfo', { days: retentionDays })}
               </p>
             </div>
             <Button variant="outline" onClick={() => void purgeExpired()} disabled={busy}>
               <Clock3 className="mr-1 h-4 w-4" />
-              Süresi Dolanları Şimdi Temizle
+              {t('trash.expired.action')}
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -751,7 +768,7 @@ export function HistoryPage(): React.JSX.Element {
                     checked={selectedTrash.length === trashItems.length && trashItems.length > 0}
                     onChange={(event) => selectAllTrash(event.target.checked)}
                   />
-                  Tümünü seç
+                  {t('trash.selectAll')}
                 </label>
                 <Button
                   size="sm"
@@ -760,7 +777,7 @@ export function HistoryPage(): React.JSX.Element {
                   onClick={() => void restoreSelected()}
                 >
                   <RotateCcw className="mr-1 h-4 w-4" />
-                  Seçilenleri Geri Yükle ({selectedTrash.length})
+                  {t('trash.restoreSelected', { count: selectedTrash.length })}
                 </Button>
                 <Button
                   size="sm"
@@ -769,26 +786,24 @@ export function HistoryPage(): React.JSX.Element {
                   onClick={() => setPurgeDialogOpen(true)}
                 >
                   <Trash2 className="mr-1 h-4 w-4" />
-                  Kalıcı Sil
+                  {t('trash.purge.action')}
                 </Button>
               </div>
             )}
             {busy ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Çöp kutusu yükleniyor…
-              </p>
+              <p className="py-8 text-center text-sm text-muted-foreground">{t('trash.loading')}</p>
             ) : trashItems.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Çöp Kutusu boş.</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">{t('trash.empty')}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
                       <th className="w-10 pb-2" />
-                      <th className="pb-2">Öğe</th>
-                      <th className="pb-2">Orijinal konum</th>
-                      <th className="pb-2">Boyut</th>
-                      <th className="pb-2">Çöpe atılma</th>
+                      <th className="pb-2">{t('trash.table.item')}</th>
+                      <th className="pb-2">{t('trash.table.originalPath')}</th>
+                      <th className="pb-2">{t('trash.table.size')}</th>
+                      <th className="pb-2">{t('trash.table.trashedAt')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -796,7 +811,7 @@ export function HistoryPage(): React.JSX.Element {
                       <tr key={item.fileName}>
                         <td className="py-3">
                           <input
-                            aria-label={`${item.fileName} seç`}
+                            aria-label={t('trash.item.selectAria', { name: item.fileName })}
                             type="checkbox"
                             checked={selectedTrash.includes(item.fileName)}
                             onChange={() => toggleTrashItem(item.fileName)}
@@ -808,9 +823,9 @@ export function HistoryPage(): React.JSX.Element {
                         <td className="max-w-[380px] py-3 pr-3">
                           <span
                             className="block truncate"
-                            title={item.originalPath || 'Meta bilgisi bulunamadı'}
+                            title={item.originalPath || t('trash.metaMissing')}
                           >
-                            {item.originalPath || 'Meta bilgisi bulunamadı'}
+                            {item.originalPath || t('trash.metaMissing')}
                           </span>
                         </td>
                         <td className="py-3 pr-3 whitespace-nowrap">{formatSize(item.size)}</td>
@@ -837,13 +852,16 @@ export function HistoryPage(): React.JSX.Element {
             <DialogHeader onClose={() => setDetail(null)}>
               <DialogTitle>{detail.run.automationName}</DialogTitle>
               <DialogDescription>
-                Çalıştırma {detail.run.id} · {formatDate(detail.run.startedAt)} ·{' '}
-                {formatDuration(detail.run.startedAt, detail.run.finishedAt)}
+                {t('history.detail.description', {
+                  id: detail.run.id,
+                  date: formatDate(detail.run.startedAt),
+                  duration: formatDuration(detail.run.startedAt, detail.run.finishedAt)
+                })}
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="space-y-6">
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Çalıştırma durumu</h3>
+                <h3 className="text-sm font-semibold">{t('history.detail.status')}</h3>
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusBadge status={detail.run.status} />
                   {detail.run.error && (
@@ -852,14 +870,16 @@ export function HistoryPage(): React.JSX.Element {
                 </div>
               </section>
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Değişkenler</h3>
+                <h3 className="text-sm font-semibold">{t('history.detail.variables')}</h3>
                 <pre className="max-h-40 overflow-auto rounded-md bg-muted p-3 text-xs">
                   {JSON.stringify(parseJson(detail.run.variablesJson) ?? {}, null, 2)}
                 </pre>
               </section>
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">Adım günlüğü ({detail.steps.length})</h3>
+                  <h3 className="text-sm font-semibold">
+                    {t('history.detail.stepsTitle', { count: detail.steps.length })}
+                  </h3>
                   {detail.operations.some((operation) => operation.undoStatus === 'available') && (
                     <Button
                       size="sm"
@@ -868,12 +888,12 @@ export function HistoryPage(): React.JSX.Element {
                       onClick={() => void undoAll(detail.run.id)}
                     >
                       <RotateCcw className="mr-1 h-4 w-4" />
-                      Tümünü Geri Al
+                      {t('history.ops.undoAll')}
                     </Button>
                   )}
                 </div>
                 {detail.steps.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Adım kaydı yok.</p>
+                  <p className="text-sm text-muted-foreground">{t('history.detail.noSteps')}</p>
                 ) : (
                   <div className="space-y-2">
                     {detail.steps.map((step) => (
@@ -884,11 +904,11 @@ export function HistoryPage(): React.JSX.Element {
               </section>
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">
-                  İlgili operasyonlar ({detail.operations.length})
+                  {t('history.detail.relatedOps', { count: detail.operations.length })}
                 </h3>
                 {detail.operations.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Bu çalıştırmaya bağlı operasyon yok.
+                    {t('history.detail.noRelatedOps')}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -918,7 +938,7 @@ export function HistoryPage(): React.JSX.Element {
                             onClick={() => void undoOne(operation)}
                           >
                             <RotateCcw className="mr-1 h-4 w-4" />
-                            Geri Al
+                            {t('history.ops.undo')}
                           </Button>
                         )}
                       </div>
@@ -929,7 +949,7 @@ export function HistoryPage(): React.JSX.Element {
             </DialogBody>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDetail(null)}>
-                Kapat
+                {t('common.close')}
               </Button>
             </DialogFooter>
           </>
@@ -945,31 +965,29 @@ export function HistoryPage(): React.JSX.Element {
         {rerunTarget && (
           <>
             <DialogHeader onClose={() => setRerunTarget(null)}>
-              <DialogTitle>Otomasyonu yeniden çalıştır</DialogTitle>
+              <DialogTitle>{t('history.rerun.title')}</DialogTitle>
               <DialogDescription>
-                “{rerunTarget.automationName}” için kullanıcı değişkenleri korunur. Aşağıdaki
-                değerler onların üzerine yazılır. runId, tarih/saat ve dosya bağlamı her
-                çalıştırmada yeniden üretilir.
+                {t('history.rerun.description', { name: rerunTarget.automationName })}
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
               <label className="space-y-2 text-sm">
-                Değişken geçersiz kılmaları (satır başına key=value)
+                {t('history.rerun.overridesLabel')}
                 <textarea
                   value={overrideText}
                   onChange={(event) => setOverrideText(event.target.value)}
                   rows={6}
-                  placeholder={'source=C:\\Dosyalar\\Gelen\noutput=C:\\Dosyalar\\Tamamlanan'}
+                  placeholder={t('history.rerun.overridesPlaceholder')}
                   className="block w-full rounded-md border border-input bg-background p-3 font-mono text-xs"
                 />
               </label>
             </DialogBody>
             <DialogFooter>
               <Button variant="outline" onClick={() => setRerunTarget(null)}>
-                Vazgeç
+                {t('history.rerun.cancel')}
               </Button>
               <Button disabled={busy} onClick={() => void confirmRerun()}>
-                {busy ? 'Başlatılıyor…' : 'Onayla ve Çalıştır'}
+                {busy ? t('history.rerun.starting') : t('history.rerun.confirm')}
               </Button>
             </DialogFooter>
           </>
@@ -985,17 +1003,15 @@ export function HistoryPage(): React.JSX.Element {
         {askEvent && (
           <>
             <DialogHeader>
-              <DialogTitle>{askEvent.title ?? 'Otomasyon onayı gerekiyor'}</DialogTitle>
-              <DialogDescription>
-                {askEvent.message ?? 'Otomasyon devam etsin mi?'}
-              </DialogDescription>
+              <DialogTitle>{askEvent.title ?? t('history.ask.title')}</DialogTitle>
+              <DialogDescription>{askEvent.message ?? t('history.ask.message')}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={() => void answerRerunAsk(false)}>
-                {askEvent.cancelText ?? 'İptal'}
+                {askEvent.cancelText ?? t('common.cancel')}
               </Button>
               <Button onClick={() => void answerRerunAsk(true)}>
-                {askEvent.confirmText ?? 'Onayla'}
+                {askEvent.confirmText ?? t('history.ask.confirm')}
               </Button>
             </DialogFooter>
           </>
@@ -1004,22 +1020,20 @@ export function HistoryPage(): React.JSX.Element {
 
       <Dialog open={purgeDialogOpen} onOpenChange={setPurgeDialogOpen}>
         <DialogHeader onClose={() => setPurgeDialogOpen(false)}>
-          <DialogTitle>Kalıcı silme onayı</DialogTitle>
+          <DialogTitle>{t('trash.confirm.purgeTitle')}</DialogTitle>
           <DialogDescription>
-            Seçilen {selectedTrash.length} öğe kalıcı olarak silinecek. Bu işlem geri alınamaz.
+            {t('trash.confirm.purgeDescription', { count: selectedTrash.length })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <p className="text-sm text-muted-foreground">
-            Yalnızca seçili çöp kutusu öğeleri silinir; başka dosyalara dokunulmaz.
-          </p>
+          <p className="text-sm text-muted-foreground">{t('trash.confirm.purgeNote')}</p>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => setPurgeDialogOpen(false)}>
-            Vazgeç
+            {t('trash.confirm.cancel')}
           </Button>
           <Button variant="destructive" disabled={busy} onClick={() => void purgeSelected()}>
-            Kalıcı Sil
+            {t('trash.purge.action')}
           </Button>
         </DialogFooter>
       </Dialog>
@@ -1036,15 +1050,14 @@ function Pagination({
   pageCount: number
   setPage: (page: number) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center justify-end gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
-      <span>
-        Sayfa {page + 1} / {pageCount}
-      </span>
+      <span>{t('history.pagination.page', { page: page + 1, pageCount })}</span>
       <Button
         variant="outline"
         size="icon"
-        aria-label="Önceki sayfa"
+        aria-label={t('history.pagination.prev')}
         disabled={page <= 0}
         onClick={() => setPage(page - 1)}
       >
@@ -1053,7 +1066,7 @@ function Pagination({
       <Button
         variant="outline"
         size="icon"
-        aria-label="Sonraki sayfa"
+        aria-label={t('history.pagination.next')}
         disabled={page + 1 >= pageCount}
         onClick={() => setPage(page + 1)}
       >
@@ -1064,6 +1077,7 @@ function Pagination({
 }
 
 function StepDetails({ step }: { step: HistoryStepRow }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div className="rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -1083,7 +1097,9 @@ function StepDetails({ step }: { step: HistoryStepRow }): React.JSX.Element {
       )}
       {step.detailsJson && (
         <details className="mt-2 text-xs">
-          <summary className="cursor-pointer text-muted-foreground">Ayrıntılar</summary>
+          <summary className="cursor-pointer text-muted-foreground">
+            {t('history.step.details')}
+          </summary>
           <pre className="mt-2 max-h-40 overflow-auto rounded bg-muted p-2">
             {JSON.stringify(parseJson(step.detailsJson), null, 2)}
           </pre>

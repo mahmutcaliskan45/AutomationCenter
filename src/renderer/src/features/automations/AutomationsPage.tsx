@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/schemas/automation'
 import {
   AUTOMATION_TEMPLATES,
-  cloneTemplateDefinition
+  fromTemplate as instantiateTemplate
 } from '../../../../shared/automationTemplates'
 import type { I18nKey } from '../../../../shared/i18n'
 import { Button } from '@renderer/components/ui/button'
@@ -25,10 +25,7 @@ import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation
 import { AutomationEditor } from './AutomationEditor'
 
 /** Şablon kartlarının görünen metinleri; DB/şablon tanımı TR kalsa da UI aktif dille gösterilir. */
-const TEMPLATE_KEYS: Record<
-  string,
-  { name: I18nKey; description: I18nKey; category: I18nKey }
-> = {
+const TEMPLATE_KEYS: Record<string, { name: I18nKey; description: I18nKey; category: I18nKey }> = {
   'downloads-organize': {
     name: 'templates.downloadsOrganize.name',
     description: 'templates.downloadsOrganize.description',
@@ -61,12 +58,10 @@ function createNewDefinition(t: TranslateFn): AutomationDefinition {
 }
 
 export function AutomationsPage(): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const [automations, setAutomations] = useState<AutomationDefinition[]>([])
   const [selectedId, setSelectedId] = useState<string>()
-  const [definition, setDefinition] = useState<AutomationDefinition>(() =>
-    createNewDefinition(t)
-  )
+  const [definition, setDefinition] = useState<AutomationDefinition>(() => createNewDefinition(t))
   const [baseline, setBaseline] = useState<AutomationDefinition>(() => createNewDefinition(t))
   const [preview, setPreview] = useState<AutomationDryRunResult | null>(null)
   const [result, setResult] = useState<RunResult | null>(null)
@@ -153,14 +148,9 @@ export function AutomationsPage(): React.JSX.Element {
   }
   function fromTemplate(index: number): void {
     const template = AUTOMATION_TEMPLATES[index]
-    const keys = TEMPLATE_KEYS[template.key]
-    const cloned = cloneTemplateDefinition(template, crypto.randomUUID())
+    // Ad/açıklama ve adım param'ları (dosya adları, bildirim metni) aktif dile çözülür.
+    const cloned = instantiateTemplate(template.key, crypto.randomUUID(), language)
     cloned.id = undefined
-    if (keys) {
-      // Kopyanın adı/açıklaması o anki dilin gösterimiyle kaydedilir (kabul edilen davranış).
-      cloned.name = t(keys.name)
-      cloned.description = t(keys.description)
-    }
     load(cloned)
   }
   const dirty = JSON.stringify(definition) !== JSON.stringify(baseline)
@@ -257,9 +247,7 @@ export function AutomationsPage(): React.JSX.Element {
             </CardHeader>
             <CardContent className="space-y-2">
               {automations.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {t('automations.page.saved.empty')}
-                </p>
+                <p className="text-sm text-muted-foreground">{t('automations.page.saved.empty')}</p>
               )}
               {automations.map((automation) => (
                 <Button
@@ -302,9 +290,7 @@ export function AutomationsPage(): React.JSX.Element {
                     className="h-auto w-full flex-col items-start py-2 text-left"
                     onClick={() => fromTemplate(index)}
                   >
-                    <span className="font-medium">
-                      {keys ? t(keys.name) : template.name}
-                    </span>
+                    <span className="font-medium">{keys ? t(keys.name) : template.name}</span>
                     <span className="text-xs text-muted-foreground">
                       {keys ? t(keys.category) : template.category} ·{' '}
                       {keys ? t(keys.description) : template.description}
@@ -336,9 +322,7 @@ export function AutomationsPage(): React.JSX.Element {
           {preview && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
-                  {t('automations.page.preview.title')}
-                </CardTitle>
+                <CardTitle className="text-base">{t('automations.page.preview.title')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p>
@@ -447,9 +431,7 @@ export function AutomationsPage(): React.JSX.Element {
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {askEvent.title ?? t('automations.askUser.defaultTitle')}
-            </DialogTitle>
+            <DialogTitle>{askEvent.title ?? t('automations.askUser.defaultTitle')}</DialogTitle>
           </DialogHeader>
           <DialogBody>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{askEvent.message}</p>

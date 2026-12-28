@@ -5,6 +5,10 @@ import { dictionaries, type I18nKey } from '../../shared/i18n'
 
 const RENDERER_DIR = join(__dirname, '../../renderer/src')
 const AUTOMATIONS_DIR = join(RENDERER_DIR, 'features/automations')
+const SHARED_SOURCES = [
+  join(__dirname, '../../shared/automationTemplates.ts'),
+  join(__dirname, '../../shared/automationStepDefaults.ts')
+]
 const PLACEHOLDER_PATTERN = /\$\{([A-Za-z_][A-Za-z0-9_.-]*)\}/g
 const TURKISH_CHARS = /[çğıöşüÇĞİÖŞÜ]/
 const NAMESPACES = ['automations.', 'templates.'] as const
@@ -13,6 +17,17 @@ function featureSources(dir: string): Array<{ file: string; content: string }> {
   return readdirSync(dir)
     .filter((name) => /\.(ts|tsx)$/.test(name))
     .map((file) => ({ file, content: readFileSync(join(dir, file), 'utf8') }))
+}
+
+/** Otomasyon modülü + şablon/adım varsayılanı anahtarlarını taşıyan paylaşılan dosyalar. */
+function allNamespaceSources(): Array<{ file: string; content: string }> {
+  return [
+    ...featureSources(AUTOMATIONS_DIR),
+    ...SHARED_SOURCES.map((path) => ({
+      file: path.slice(join(__dirname, '../..').length + 1),
+      content: readFileSync(path, 'utf8')
+    }))
+  ]
 }
 
 function placeholders(text: string): string[] {
@@ -24,7 +39,7 @@ function stripComments(source: string): string {
 }
 
 describe('automations.* ve templates.* i18n anahtarları', () => {
-  const sources = featureSources(AUTOMATIONS_DIR)
+  const sources = allNamespaceSources()
 
   it('modüldeki referanslar tr ve en sözlüklerinde tanımlıdır', () => {
     const referenced = new Set<string>()
@@ -65,8 +80,7 @@ describe('automations.* ve templates.* i18n anahtarları', () => {
       }
     }
     const unused = (Object.keys(dictionaries.tr) as I18nKey[]).filter(
-      (key) =>
-        (key.startsWith('automations.') || key.startsWith('templates.')) && !used.has(key)
+      (key) => (key.startsWith('automations.') || key.startsWith('templates.')) && !used.has(key)
     )
 
     expect(unused).toEqual([])
@@ -90,7 +104,18 @@ describe('automations.* ve templates.* i18n anahtarları', () => {
       'notify',
       'report'
     ]
-    const ops = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'startsWith', 'endsWith', 'matches']
+    const ops = [
+      'eq',
+      'neq',
+      'gt',
+      'gte',
+      'lt',
+      'lte',
+      'contains',
+      'startsWith',
+      'endsWith',
+      'matches'
+    ]
     const vars = ['fileSizeMB', 'fileCount', 'fileName', 'fileExt', 'lastError', 'date', 'runId']
     const keys = [
       ...stepTypes.map((type) => `automations.stepType.${type}`),

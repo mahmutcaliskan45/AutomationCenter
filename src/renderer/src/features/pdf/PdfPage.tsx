@@ -70,7 +70,7 @@ export function PdfPage(): React.JSX.Element {
   const [outputDir, setOutputDir] = useState('')
   const [rangesText, setRangesText] = useState('1-3')
   const [splitMode, setSplitMode] = useState<'ranges' | 'everyPage'>('ranges')
-  const [prefix, setPrefix] = useState('bolum')
+  const [prefix, setPrefix] = useState(() => t('pdf.defaults.prefix'))
   const [orderText, setOrderText] = useState('1, 2, 3')
   const [degrees, setDegrees] = useState<'90' | '180' | '270'>('90')
   const [pageSize, setPageSize] = useState<'fit' | 'a4' | 'letter'>('fit')
@@ -282,10 +282,10 @@ export function PdfPage(): React.JSX.Element {
 
   const defaultOutputName =
     activeTool === 'createDocx'
-      ? 'belge.docx'
+      ? t('pdf.defaults.docxFileName')
       : activeTool === 'extractText' || activeTool === 'extractDocxText'
-        ? 'metin.txt'
-        : 'cikti.pdf'
+        ? t('pdf.defaults.textFileName')
+        : t('pdf.defaults.pdfFileName')
 
   return (
     <div className="space-y-6">
@@ -472,7 +472,7 @@ export function PdfPage(): React.JSX.Element {
                   label={t('pdf.fields.textOutput.label')}
                   value={outputPath}
                   onChange={setOutputPath}
-                  onPick={() => void pickOutput('metin.txt')}
+                  onPick={() => void pickOutput(t('pdf.defaults.textFileName'))}
                   buttonLabel={t('pdf.fields.textOutput.button')}
                 />
               )}

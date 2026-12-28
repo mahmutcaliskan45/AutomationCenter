@@ -1,6 +1,7 @@
 import { Dialog, DialogBody, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
 import { Button } from '@renderer/components/ui/button'
 import type { AutomationStep, StepType } from '../../../../shared/schemas/automation'
+import { defaultStep } from '../../../../shared/automationStepDefaults'
 import { useTranslation, type TranslateFn } from '@renderer/hooks/useTranslation'
 import { STEP_CATEGORIES, STEP_META, STEP_TYPES, type StepCategory } from './stepMeta'
 
@@ -19,57 +20,7 @@ const CATEGORY_KEYS = {
 
 function defaults(type: StepType, t: TranslateFn): AutomationStep {
   const id = `${type}-${crypto.randomUUID().slice(0, 8)}`
-  switch (type) {
-    case 'scanFolder':
-      return { id, type, params: { dir: '${sourceDir}', recursive: false } }
-    case 'moveFile':
-      return { id, type, params: { targetDir: '${targetDir}', overwrite: 'rename' } }
-    case 'copyFile':
-      return { id, type, params: { targetDir: '${targetDir}', overwrite: 'rename' } }
-    case 'renameFile':
-      return { id, type, params: { pattern: 'dosya_{n}' } }
-    case 'createFolder':
-      return { id, type, params: { path: '${targetDir}' } }
-    case 'filterFiles':
-      return { id, type, params: { filter: { extensions: [] } } }
-    case 'mergePdf':
-      return { id, type, params: { outputPath: '${targetDir}\\birlesik.pdf', overwrite: false } }
-    case 'splitPdf':
-      return { id, type, params: { mode: 'everyPage', outputDir: '${targetDir}' } }
-    case 'launchApp':
-      return { id, type, params: { name: 'code', args: [] } }
-    case 'openFolder':
-      return { id, type, params: { path: '${targetDir}' } }
-    case 'openDocument':
-      return { id, type, params: { path: '${targetDir}' } }
-    case 'wait':
-      return { id, type, params: { milliseconds: 1000 } }
-    case 'askUser':
-      return {
-        id,
-        type,
-        params: {
-          title: t('automations.addStep.defaults.askUser.title'),
-          message: t('automations.addStep.defaults.askUser.message')
-        }
-      }
-    case 'notify':
-      return {
-        id,
-        type,
-        params: {
-          title: t('automations.addStep.defaults.notify.title'),
-          message: t('automations.addStep.defaults.notify.message'),
-          level: 'info'
-        }
-      }
-    case 'report':
-      return {
-        id,
-        type,
-        params: { outputPath: '${targetDir}\\rapor.json', format: 'json', includeSteps: true }
-      }
-  }
+  return defaultStep(type, id, t)
 }
 
 export function AddStepDialog({ open, onOpenChange, onAdd }: Props): React.JSX.Element {

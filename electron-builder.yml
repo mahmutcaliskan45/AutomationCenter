@@ -36,6 +36,7 @@ nsis:
   runAfterFinish: true
   deleteAppDataOnUninstall: false
   multiLanguageInstaller: true
+  displayLanguageSelector: true # interaktif kurulumda TR/English dil seçim ekranı
   installerLanguages:
     - en_US
     - tr_TR
